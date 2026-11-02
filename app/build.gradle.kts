@@ -24,8 +24,8 @@ android {
         applicationId = "com.app.smartform"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.2"
     }
 
     signingConfigs {
@@ -114,6 +114,9 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.compose.material:material-icons-extended")
+
+    // Backdrop blur for the frosted "liquid glass" HUD card (RenderEffect on Android 12+)
+    implementation("dev.chrisbanes.haze:haze:1.1.1")
 
     // Unit testing (host JVM)
     testImplementation(libs.junit)

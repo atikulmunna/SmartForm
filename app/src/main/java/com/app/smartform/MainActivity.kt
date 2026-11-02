@@ -80,6 +80,9 @@ import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.hand.HandOverlay
 import com.app.smartform.pose.SkeletonOverlay
 import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.ui.components.liquidGlass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.session.SessionStats
@@ -137,6 +140,9 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     val palmHoldMs = 750L
     val toggleCooldownMs = 1100L
     val handFreshMs = 250L
+
+    // Shared between the camera backdrop and the glass HUD card that blurs it.
+    val hazeState = remember { HazeState() }
 
     val now = SystemClock.uptimeMillis()
     val freshHandFrame = handFrame?.takeIf { now - it.timestampMs < handFreshMs }
@@ -245,15 +251,21 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Camera + overlays
-            CameraPreview(
-                modifier = Modifier.fillMaxSize(),
-                onPoseFrame = { vm.submitPoseFrame(it) },
-                onHandFrame = { vm.submitHandFrame(it) },
-                onGesturesAvailable = { gesturesAvailable = it }
-            )
-            SkeletonOverlay(modifier = Modifier.fillMaxSize(), frame = ui.poseFrame)
-            HandOverlay(modifier = Modifier.fillMaxSize(), frame = freshHandFrame)
+            // Camera + overlays. This is the backdrop the glass HUD card blurs.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .haze(hazeState)
+            ) {
+                CameraPreview(
+                    modifier = Modifier.fillMaxSize(),
+                    onPoseFrame = { vm.submitPoseFrame(it) },
+                    onHandFrame = { vm.submitHandFrame(it) },
+                    onGesturesAvailable = { gesturesAvailable = it }
+                )
+                SkeletonOverlay(modifier = Modifier.fillMaxSize(), frame = ui.poseFrame)
+                HandOverlay(modifier = Modifier.fillMaxSize(), frame = freshHandFrame)
+            }
 
             // Debug chip near the top (below app bar)
             AssistChip(
@@ -265,14 +277,17 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     .padding(top = 10.dp, end = 12.dp)
             )
 
-            // Bottom HUD — scrim keeps text/cards legible over the camera feed.
+            // Bottom HUD. The scrim only darkens the lower half (mode chips and controls) so the
+            // glass stats card above it shows the camera feed instead of a dark band.
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Charcoal900.copy(alpha = 0.90f))
+                            0f to Color.Transparent,
+                            0.5f to Color.Transparent,
+                            1f to Charcoal900.copy(alpha = 0.90f)
                         )
                     )
                     .padding(horizontal = 14.dp)
@@ -309,13 +324,17 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     effectiveRunning = ui.effectiveRunning,
                     lastQuality = ui.lastQuality,
                     scores = ui.repTimeline.map { it.score },
+                    hazeState = hazeState,
                     onReset = { vm.resetSession() }
                 )
 
-                QualityTimeline(
-                    reps = ui.repTimeline,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Only once there is something to show; an empty timeline is just a blank bar.
+                AnimatedVisibility(visible = ui.repTimeline.isNotEmpty()) {
+                    QualityTimeline(
+                        reps = ui.repTimeline,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 ModeSelector(
                     current = ui.mode,
@@ -487,13 +506,16 @@ private fun HudStatsCard(
     effectiveRunning: Boolean,
     lastQuality: RepQuality?,
     scores: List<Int>,
+    hazeState: HazeState,
     onReset: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
-        modifier = Modifier.fillMaxWidth()
+    // The usual muted gray washes out on glass over a bright scene; use brighter ink here.
+    val secondaryInk = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlass(hazeState, RoundedCornerShape(24.dp))
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -511,7 +533,7 @@ private fun HudStatsCard(
                         Text(
                             text = "reps",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = secondaryInk
                         )
                     }
                 }
@@ -525,7 +547,7 @@ private fun HudStatsCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     val (runLabel, runColor) = when {
-                        !isRunning -> "Paused" to MaterialTheme.colorScheme.onSurfaceVariant
+                        !isRunning -> "Paused" to secondaryInk
                         effectiveRunning -> "● Live" to MaterialTheme.colorScheme.primary
                         else -> "Paused by form" to MaterialTheme.colorScheme.error
                     }
@@ -538,7 +560,7 @@ private fun HudStatsCard(
                     Text(
                         text = "Avg score $avgScore · Phase $phase",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = secondaryInk
                     )
                 }
 
@@ -556,7 +578,7 @@ private fun HudStatsCard(
                 Text(
                     text = "Score trend",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = secondaryInk
                 )
                 Spacer(Modifier.height(4.dp))
                 ScoreTrendChart(
@@ -575,7 +597,7 @@ private fun HudStatsCard(
                     Text(
                         text = "Depth ${q.depthPct}% · Tempo ${q.tempoMs}ms",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = secondaryInk
                     )
                 }
             }
