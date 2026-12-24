@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.app.smartform.camera.FillCenter
 import com.app.smartform.gesture.Gesture
+import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.ui.theme.NeonLime
 
@@ -20,7 +21,7 @@ fun HoldRing(frame: HandFrame?, gesture: Gesture, progress: Float, modifier: Mod
     Canvas(modifier) {
         // A gesture seen for a moment is usually a misread.
         if (frame == null || gesture == Gesture.None || progress < 0.15f) return@Canvas
-        val points = frame.hands.filter { it.landmarks.size >= 21 }.maxByOrNull { it.score }?.landmarks ?: return@Canvas
+        val points = GestureDetector.activeHand(frame)?.landmarks ?: return@Canvas
         // Thumb and index tips for a pinch, wrist and middle knuckle for a palm.
         val (a, b) = if (gesture == Gesture.Pinch) points[4] to points[8] else points[0] to points[9]
         val center = FillCenter(frame.cropRect, frame.isFrontCamera, size)

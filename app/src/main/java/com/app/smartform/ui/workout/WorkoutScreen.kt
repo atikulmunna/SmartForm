@@ -102,7 +102,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
 
     LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn) {
         val nowMs = SystemClock.uptimeMillis()
-        val seen = GestureDetector.detect(freshHandFrame, minHandScore = 0.55f, minPalmAreaForOpenPalm = 0.016f)
+        val seen = GestureDetector.detect(freshHandFrame)
         val ignored = !gesturesOn || (ui.isRunning && seen == Gesture.OpenPalm)
         val gesture = if (ignored) Gesture.None else seen
 

@@ -2,6 +2,7 @@ package com.app.smartform.gesture
 
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.hand.HandPoint
+import com.app.smartform.hand.OneHand
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -16,12 +17,9 @@ object GestureDetector {
     fun detect(
         frame: HandFrame?,
         minHandScore: Float = 0.55f,
-        minPalmAreaForOpenPalm: Float = 0.016f
+        minPalmAreaForOpenPalm: Float = 0.0018f // a bit over 3 m away
     ): Gesture {
-        val hand = frame?.hands
-            ?.filter { it.landmarks.size >= 21 && it.score >= minHandScore }
-            ?.maxByOrNull { it.score }
-            ?: return Gesture.None
+        val hand = activeHand(frame, minHandScore) ?: return Gesture.None
 
         val pts = hand.landmarks
 
@@ -38,6 +36,8 @@ object GestureDetector {
         if (pinchRatio < 0.32f) return Gesture.Pinch
 
         // --- OpenPalm: make it strict ---
+        // An arm hanging down often shows an open hand too, but not on purpose.
+        if (!hand.isRaised) return Gesture.None
         val area = bboxArea(pts)
         if (area < minPalmAreaForOpenPalm) return Gesture.None
 
@@ -50,6 +50,15 @@ object GestureDetector {
 
         return if (openPalmRatio > 1.45f && spreadRatio > 1.10f) Gesture.OpenPalm else Gesture.None
     }
+
+    /** The hand that counts. With both in view that's the raised one, not the one hanging down. */
+    fun activeHand(frame: HandFrame?, minHandScore: Float = 0.55f): OneHand? {
+        val hands = frame?.hands.orEmpty().filter { it.landmarks.size >= 21 && it.score >= minHandScore }
+        return hands.filter { it.isRaised }.ifEmpty { hands }.maxByOrNull { it.score }
+    }
+
+    /** True if the middle finger starts above the wrist. */
+    private val OneHand.isRaised: Boolean get() = landmarks[9].y < landmarks[0].y
 
     private fun dist(a: HandPoint, b: HandPoint): Float {
         return hypot(a.x - b.x, a.y - b.y)
