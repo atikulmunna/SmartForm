@@ -1,211 +1,131 @@
-# SmartForm
+<p align="center">
+  <img src="marketing/readme/banner.webp" alt="SmartForm: every rep, counted and coached" width="100%">
+</p>
 
-[![Download APK](https://img.shields.io/badge/Download-APK-C6FF3D?style=for-the-badge&logo=android&logoColor=black)](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-arm64-v8a.apk)
-[![Also on Uptodown](https://img.shields.io/badge/Also%20on-Uptodown-00A6FF?style=for-the-badge)](https://smartform.en.uptodown.com/android)
+<p align="center">
+  <a href="https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-arm64-v8a.apk"><img src="https://img.shields.io/badge/Download-APK-C6FF3D?style=for-the-badge&logo=android&logoColor=black" alt="Download the APK"></a>
+  <a href="https://smartform.en.uptodown.com/android"><img src="https://img.shields.io/badge/Get%20it%20on-Uptodown-00A6FF?style=for-the-badge" alt="Get it on Uptodown"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0 or newer">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose">
+</p>
 
-SmartForm is an Android fitness app that performs on-device pose detection and hand tracking to help users train with better form, count reps, and control the experience hands-free with gestures. It is built fully on-device with CameraX, ML Kit, MediaPipe, and Jetpack Compose.
-
-It currently supports guided tracking for **curls, squats, and push-ups**, with posture-aware rep counting, per-exercise calibration, rep-quality scoring, and a graph-driven session summary — all wrapped in a dark, athletic "neon" UI.
-
-## Download
-
-Grab the APK for your device from the [latest release](https://github.com/atikulmunna/SmartForm/releases/latest):
-
-| Variant | Devices | Size |
-|---|---|---|
-| [**arm64-v8a**](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-arm64-v8a.apk) | Recommended — all modern phones (2017+) | ~45 MB |
-| [armeabi-v7a](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-armeabi-v7a.apk) | Older 32-bit devices | ~36 MB |
-| [universal](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-universal.apk) | Works on any device | ~130 MB |
-
-Requires Android 8.0 (API 26)+. Also available on Uptodown:
-
-<a href="https://smartform.en.uptodown.com/android" title="Download SmartForm">
-  <img src="https://stc.utdstc.com/img/mediakit/download-gio-big.png" alt="Download SmartForm" width="160">
-</a>
+SmartForm turns your phone's front camera into a workout coach. It follows your body while you do **curls, squats and push-ups**, counts each rep, scores its depth and tempo, and tells you in a few words what to fix. You start and pause with a hand gesture, so you never have to walk back to the phone. The camera picture is analysed on the device and never leaves it.
 
 ## Screenshots
 
-| Onboarding | Live workout HUD | Session summary | Session breakdown |
-|---|---|---|---|
-| ![Onboarding](marketing/screenshots/onboarding.jpeg) | ![Live HUD](marketing/screenshots/01_main_hud.png) | ![Summary](marketing/screenshots/02_summary_top.png) | ![Breakdown](marketing/screenshots/03_summary_bottom.png) |
+| Pinch to start | Counts and scores | Tells you what to fix | Sums it up |
+|:---:|:---:|:---:|:---:|
+| <img src="marketing/readme/1-pinch-to-start.webp" alt="Holding a pinch starts a set" width="200"> | <img src="marketing/readme/2-squat.webp" alt="Twelve squats counted, the last one perfect" width="200"> | <img src="marketing/readme/3-go-lower.webp" alt="A shallow squat gets the tip Go lower" width="200"> | <img src="marketing/readme/7-summary.webp" alt="Summary with score, rep quality and consistency" width="200"> |
 
-## Overview
+| Curls | Push-ups | First-time guide |
+|:---:|:---:|:---:|
+| <img src="marketing/readme/4-curl.webp" alt="Curls with both arms tracked" width="200"> | <img src="marketing/readme/5-push-up.webp" alt="Push-ups seen from the side" width="200"> | <img src="marketing/readme/6-guide.webp" alt="Guide card showing how to squat" width="200"> |
 
-SmartForm combines three capabilities in a single camera pipeline:
-
-- Real-time body pose detection for exercise analysis
-- Real-time hand landmark tracking for gesture input
-- Live rep counting and form evaluation for supported exercises
-
-The experience is designed around a hands-free workout loop:
-
-1. Grant camera access
-2. Choose an exercise mode (gesture or on-screen)
-3. Start a session (pinch gesture or on-screen button)
-4. Perform reps while SmartForm evaluates posture and rep quality
-5. End the session and review the graph-based summary
+<sub>The person is a 3D model. The tracking, counts, scores and tips are the app's own output for those pictures.</sub>
 
 ## Features
 
-### Real-time pose tracking
-- Full-body pose detection using ML Kit Pose Detection
-- Live skeleton overlay aligned to the camera preview
-- Continuous, backpressure-limited frame processing tuned for on-device use
+- **Rep counting that follows your movement.** Works from the front, at an angle or side-on, with a slightly tilted phone, and the same way on slow phones. Alternating curls count for each arm.
+- **A score for every rep.** Depth is measured against a target, tempo against the clock. Shallow and rushed reps are marked, and reps done mostly out of position don't count.
+- **One number, one cue.** During a set you see yourself, the count and a short tip such as "Go lower" or "Slow down", in type made to be read from a distance.
+- **Hands-free.** Pinch to start and pause, show an open palm to switch exercise. Every gesture also has a button.
+- **An animated guide.** The first time you open an exercise, a short loop shows how it's done. Gestures can be practised right on the card.
+- **Fits your range of motion.** One tap, then a countdown and two poses calibrate an exercise to you.
+- **A clear summary.** Average score, score per rep, rep quality, depth and time under tension.
 
-### Hand tracking and gesture control
-- 21-point hand landmark detection using MediaPipe Tasks
-- Debounced, hold-based gestures to reduce accidental triggers
-  - `Pinch-hold` — start / stop a session
-  - `Open-palm-hold` — switch exercise, until you have reps to lose
-- **On-screen controls** (Start/Pause, End, mode selector) fully mirror the gestures, so the app stays usable if hand tracking is unavailable
+<p align="center">
+  <img src="marketing/readme/guide-squat.webp" alt="Animation of a squat" width="30%">
+  <img src="marketing/readme/guide-curl.webp" alt="Animation of a curl" width="30%">
+  <img src="marketing/readme/guide-pushup.webp" alt="Animation of a push-up" width="30%">
+</p>
 
-### Exercise modes
-Bicep curls, squats, and push-ups — each with its own rep thresholds and independent calibration. Push-up mode shows an in-app hint to place the phone to your side (front-camera pose tracking of a plank is unreliable).
+## Download
 
-### First-time guide
-- A short animated lesson for each gesture and each exercise, shown once and reopened with the help button
-- Gestures can be practised on the card: it confirms them with the same ring the workout uses
+Get the APK from the [latest release](https://github.com/atikulmunna/SmartForm/releases/latest) or from [Uptodown](https://smartform.en.uptodown.com/android). Android 8.0 or newer is required.
 
-### Form-gated rep counting
-- Tracks rep phases and counts completed reps in real time
-- Curls follow each arm on its own: alternating arms count separately, both together count once
-- **Posture gating is phase-independent** — it checks stability/visibility that holds across a rep (body in frame, level, torso not swinging), so counting is never paused mid-rep by the movement itself
-- Form is judged over the whole rep, so a brief tracking glitch never costs one
-- Reps done with bad form most of the way aren't counted
+| File | For | Size |
+|---|---|---|
+| [**SmartForm-arm64-v8a.apk**](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-arm64-v8a.apk) | Nearly every phone since 2017 (recommended) | 47 MB |
+| [SmartForm-armeabi-v7a.apk](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-armeabi-v7a.apk) | Older 32-bit phones | 38 MB |
+| [SmartForm-universal.apk](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-universal.apk) | Any phone, if you're not sure | 137 MB |
 
-### Rep-quality feedback
-- Depth is scored against a target for each exercise, or your own calibration
-- Reps past half depth count; short ones are marked Shallow with a lower score, and anything less is ignored
-- Shows a short tip after every rep, worded for the exercise
-- Flags overly fast reps too, however long you rest between them, with a per-rep score
-- Maintains a recent rep timeline and a running average session score
+> [!NOTE]
+> This page shows the next version, which is still being tested. The current download is 1.0.2 and looks different.
 
-### Calibration
-- Per-exercise calibration adapts thresholds to the user, with a reset for each exercise
-- Hands-free: one tap on **Calibrate**, then a countdown, two poses, and a beep as each is captured
-- Waits and says what to change until each pose is held still and far enough apart to work
-- Stored locally with DataStore; reset-to-defaults supported
+## Getting started
 
-### Session summary (graphs)
-A scrollable dashboard rendered with hand-drawn Compose-Canvas charts:
-- Average-score ring + total reps hero
-- Score-per-rep line/area chart
-- Verdict donut (good / shallow / too-fast) with legend
-- Depth % and time-under-tension small-multiple sparklines
-- Full rep-quality timeline
+1. Lean the phone against something and step back until your whole body is in the picture.
+2. Choose an exercise. For push-ups, place the phone beside you so it sees you side-on.
+3. Hold a pinch to start. The ring shows how long to hold.
+4. Train. Hold a pinch again to pause, then tap **Finish** for the summary.
 
-### Onboarding & developer tools
-- First-run screen with a gesture how-to and on-device privacy note
-- Built-in debug panel for inspecting thresholds, angles, and posture (debug builds only)
+| Gesture | What it does | Button |
+|---|---|---|
+| Pinch and hold | Starts and pauses a set | Start, Pause, Resume |
+| Open palm and hold | Switches exercise, until you have reps to lose | Curl, Squat, Push-up |
 
-## Architecture
+## Privacy
 
-SmartForm uses a state-driven Compose UI backed by a `ViewModel`:
+- Body and hand tracking run on the phone. No picture or video is stored or uploaded.
+- There is no account, and SmartForm has no server. Your calibration is saved on the phone, and Android may include it in your own device backup.
+- The camera is the only permission you're asked for.
+- Google's ML Kit library sends Google diagnostics about itself, such as the phone model, app version and detection speed. Camera pictures aren't part of it. [Google lists the details here.](https://developers.google.com/ml-kit/android-data-disclosure)
 
-- **`SessionViewModel`** owns all in-session state (rep counting, posture, quality/session tallies, calibration) and exposes an immutable `SessionUiState`. It survives configuration changes and persists the selected mode via `SavedStateHandle`. Camera frames are fed in by plain method calls; hand frames land in a thread-safe `StateFlow` (they arrive on a background analyzer thread).
-- **`SessionEngine`** runs the full per-frame pipeline (posture check, rep counting, scoring) with no UI or storage code, so the pieces are tested working together.
-- **`SessionTracker`** is a pure, Android-free accumulator for per-session rep quality — unit-tested on the host JVM.
-- **`RepCounter`** treats every exercise as straight, bent, straight again, using a hysteresis + confirm-frame + EMA state machine with an injectable clock, so its transitions are deterministically testable.
-- **`PoseMath`** holds the shared joint-angle geometry used by rep counting and posture evaluation.
-- **Frame pipeline:** CameraX drives two `ImageAnalysis` use-cases on separate single-thread executors — `PoseProcessor` (ML Kit, YUV) and `HandProcessor` (MediaPipe, RGBA) — with `STRATEGY_KEEP_ONLY_LATEST` backpressure. Model initialization fails gracefully (a missing/corrupt hand model disables gestures instead of crashing).
-- **Charts** are drawn by hand with Compose `Canvas` (`ui/charts/`) — no external charting dependency, fully theme-aware.
+## How it works
 
-## Tech stack
+```mermaid
+flowchart LR
+    camera["CameraX<br>front camera"] --> pose["ML Kit<br>body pose"]
+    camera --> hands["MediaPipe<br>hand landmarks"]
+    pose --> engine["SessionEngine<br>form, reps, scores"]
+    hands --> gestures["Gestures<br>pinch, open palm"]
+    engine --> vm["SessionViewModel"]
+    gestures --> vm
+    vm --> ui["Jetpack Compose UI"]
+```
 
-- Language: Kotlin
-- UI: Jetpack Compose (Material 3), committed dark "neon" theme
-- Architecture: MVVM (`ViewModel` + immutable UI state) with pure, testable domain logic
-- Camera: CameraX
-- Pose detection: ML Kit Pose Detection
-- Hand tracking: MediaPipe Tasks Vision
-- Local storage: DataStore Preferences
-- Testing: JUnit (host-JVM unit tests)
+- **Two models, one camera.** Pose and hand tracking run on separate threads, and each always takes the newest picture, so a slow model never builds up a queue. If hand tracking can't run on a phone, everything else still works.
+- **Form is judged over the whole rep.** One bad frame can't lose a rep, and one good frame can't save it.
+- **Time, not frames.** Smoothing and confirmation use elapsed time, so counting is the same at 8 or 30 pictures per second.
+- **Testable core.** Counting, scoring, form checks, calibration, gestures and coaching run and are tested without a phone. The tests put simulated bodies through complete sets, seen from the front, from the side and by a tilted phone.
 
-## Project structure
+<details>
+<summary><b>Project structure</b></summary>
 
 ```text
 app/src/main/java/com/app/smartform/
-├── calibration/
-│   ├── AngleSampler.kt
-│   ├── CalibrationFlow.kt
-│   ├── CalibrationModels.kt
-│   ├── CalibrationStore.kt
-│   └── Calibrator.kt
-├── camera/
-│   ├── CameraPreview.kt
-│   └── CameraStarter.kt
-├── gesture/
-│   ├── GestureDetector.kt
-│   └── GestureHold.kt
-├── hand/
-│   ├── HandModels.kt
-│   ├── HandOverlay.kt
-│   ├── HandProcessor.kt
-│   └── YuvToRgbConverter.kt
-├── pose/
-│   ├── PoseFrame.kt
-│   ├── PoseMath.kt
-│   ├── PoseProcessor.kt
-│   ├── PostureEvaluator.kt
-│   └── SkeletonOverlay.kt
-├── reps/
-│   ├── ExerciseMode.kt
-│   ├── RepCounter.kt
-│   ├── RepQuality.kt
-│   └── RepThresholds.kt
-├── session/
-│   ├── SessionEngine.kt
-│   ├── SessionStats.kt
-│   ├── SessionTracker.kt
-│   ├── SessionViewModel.kt
-│   └── SteadyPosture.kt
-├── ui/
-│   ├── CalibrationUi.kt
-│   ├── SessionSummaryScreen.kt
-│   ├── charts/Charts.kt
-│   └── theme/ (Color.kt, Theme.kt, Type.kt)
-└── MainActivity.kt
+├── MainActivity.kt      permission flow and entry point
+├── calibration/         guided capture, checks, storage
+├── camera/              CameraX setup and recovery
+├── gesture/             pinch and open palm, hold to confirm
+├── guide/               first-time guide: content, timing, what was seen
+├── hand/                MediaPipe hand landmarks
+├── pose/                ML Kit pose, joint angles, form check, body lines
+├── reps/                rep counter, scoring, thresholds
+├── session/             engine, totals, view model
+└── ui/
+    ├── workout/         camera screen, cues, guide card
+    ├── charts/          summary charts drawn on Canvas
+    └── theme/           colours and type
 ```
 
-## Testing
+</details>
 
-Domain logic is covered by host-JVM unit tests:
+## Build from source
+
+You need JDK 17 or newer and the Android SDK (platform 35). A real phone is best: an emulator's camera has nobody in it.
 
 ```bash
-./gradlew :app:testDebugUnitTest
+git clone https://github.com/atikulmunna/SmartForm.git
+cd SmartForm
+./gradlew :app:installDebug          # build and install on a connected phone
+./gradlew :app:testDebugUnitTest     # run the unit tests
 ```
 
-- `SessionEngineTest` — the whole pipeline, fed by simulated bodies seen from the front, side, and a tilted phone. Bugs that aren't fixed yet are marked `knownBug`
-- `PostureEvaluatorTest` — uneven shoulders and hips, tilted phones, side views, and what push-up mode accepts
-- `RepCounterTest` — down/up transitions, hysteresis, form-gating, reset, arm selection
-- `RepQualityEvaluatorTest` — depth %, verdicts, tempo thresholds, curl (inverted-threshold) depth
-- `SessionTrackerTest` — verdict tallies, average score, timeline cap, snapshot
-- `PoseMathTest` — joint-angle geometry
-- `CalibratorTest`, `AngleSamplerTest`, `CalibrationFlowTest` — every calibration that saves can count its own movement, and poses are only captured when held in position
-- `CalibrationProfileTest` — default thresholds
+<details>
+<summary><b>Signed release builds</b></summary>
 
-## Requirements
-
-- Android Studio with a current Android SDK (platforms 35+)
-- Java 17+
-- An Android device with a working camera (an emulator is not reliable for pose/hand validation)
-
-## Build and run
-
-```bash
-./gradlew :app:installDebug
-```
-
-Clean reinstall:
-
-```bash
-./gradlew :app:uninstallDebug
-./gradlew :app:installDebug
-```
-
-## Building a signed release
-
-Release signing reads credentials from a **git-ignored** `keystore.properties` at the project root:
+Create `keystore.properties` in the project root. Git ignores it.
 
 ```properties
 storeFile=/path/to/your.keystore
@@ -214,55 +134,41 @@ keyAlias=********
 keyPassword=********
 ```
 
-Then:
+Then run `./gradlew :app:assembleRelease`. It builds one APK per processor type plus a universal one, with code shrinking on. Without `keystore.properties`, release builds are signed with the debug key so they still work for local testing.
 
-```bash
-./gradlew :app:assembleRelease
-```
+</details>
 
-Notes:
-- The `release` build type enables R8 minification and resource shrinking, with keep rules for ML Kit / MediaPipe (`app/proguard-rules.pro`).
-- If `keystore.properties` is absent, release falls back to the debug key so local test builds still work.
-- The output is a *universal* APK bundling native libraries for all ABIs, so it is large (~130 MB). This is fine for Uptodown; ABI splits can shrink it if needed.
+## Good to know
 
-## Android configuration
+- Good light helps. In a dark room, body and hand tracking are less steady.
+- Squats seen from about 30° to the side can be scored too shallow. Face the phone or stand side-on.
+- SmartForm gives general feedback on movement. It isn't medical advice.
 
-- Min SDK: 26
-- Target SDK: 35
-- Compile SDK: 35
-- Version: 1.0
+<details>
+<summary><b>Troubleshooting</b></summary>
 
-Required permission:
+| Problem | Try this |
+|---|---|
+| The camera doesn't start | Follow the message in the app. Usually another app is using the camera, or access is turned off in settings. |
+| Gestures do nothing | Raise your hand to shoulder height, facing the phone. For the open palm, spread your fingers wide. If the app says gestures aren't available, use the buttons. |
+| Reps aren't counted | Read the line under the count, check that the right exercise is chosen, and keep your whole body in the picture. |
+| Good reps are called shallow | Open **Options**, then **Calibrate**, to set your own range. |
 
-```xml
-<uses-permission android:name="android.permission.CAMERA" />
-```
-
-The MediaPipe hand-landmark asset lives at `app/src/main/assets/hand_landmarker.task`.
-
-## Limitations
-
-- Gesture accuracy is best when the user is clearly visible and centered
-- Very close distances reduce hand-landmark stability
-- Low light reduces both pose and hand detection quality
-- Push-ups are unreliable from a front camera; place the phone to your side
-- The release APK is not yet 16 KB page-size compliant (a Google Play requirement for updates targeting Android 15+); it is unaffected on current devices and for Uptodown distribution
-
-## Troubleshooting
-
-- **Camera preview doesn't start** — follow the message in the app, and confirm camera permission. If only gestures are missing, the phone can't run all the camera streams at once; the on-screen buttons still work
-- **Gestures not recognized** — keep the hand in frame, improve lighting, hold the gesture steadily; on-screen buttons always work as a fallback
-- **Reps not counting** — check the line under the rep count, make sure the selected mode matches the movement, or run calibration
-- **Calibration feels off** — tap **Calibrate** to go back to the default, or do it again
+</details>
 
 ## Roadmap
 
-- Richer coaching cues during active reps
-- Session history and trends across workouts
-- Side-camera support for push-ups
-- 16 KB page-size compliance for Play distribution
-- Additional exercise modes and exportable summaries
+- A simpler summary, and switches for sounds and body lines
+- Spoken counts and cues
+- Workout history, sets, rep targets and a rest timer
+- More exercises
+
+The full plan is in [V2_TASKS.md](V2_TASKS.md).
 
 ## Contributing
 
-SmartForm is still evolving. Contributions that improve detection quality, exercise logic, UI clarity, performance, and documentation are welcome.
+Bug reports and ideas are welcome in [Issues](https://github.com/atikulmunna/SmartForm/issues). For a miscount, please include the exercise, the phone model, and where the phone stood. For code, open an issue first, and make sure the unit tests pass.
+
+## Credits
+
+[ML Kit Pose Detection](https://developers.google.com/ml-kit/vision/pose-detection) and [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) by Google. [Lexend](https://www.lexend.com) typeface, SIL Open Font License. The person in the guide is based on [MakeHuman](https://static.makehumancommunity.org) assets, CC0.

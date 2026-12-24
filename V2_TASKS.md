@@ -114,8 +114,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [ ] **1.16 Honest store listing**
   Add a caveat to "100% On-Device & Private": ML Kit sends device and performance data to Google.
   Correct "single camera stream" and "partial movements don't get counted" (shallow reps now
-  count, marked Shallow). Retake the screenshots with the
-  person from the guide: model, room and pictures are in `smartform-releases/avatar`, outside the repo.
+  count, marked Shallow). The new screenshots are in
+  `marketing/screenshots`; upload them together with the new version. The old ones show the old look.
 
 - [ ] **1.17 Ship 1.0.3**
   Point `keystore.properties` at the key's location on this Mac, bump the version, test the
@@ -139,6 +139,7 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 - [ ] **N2 Summary and options**
   Reps, the depth of each one, and one piece of advice. Score, chart and time under tension move
   behind "Details". Options gains switches for sounds and body lines.
+  Fix: a rep that is both shallow and too fast is listed twice, so the numbers don't add up.
 
 - [ ] **N3 Launch animation**
   The logo draws itself and the name rises in, once per cold start, in about a second.
@@ -182,7 +183,6 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 
 - [ ] **2.7 Automated builds**
   Run unit tests and a release build on every push.
-  `gradlew` isn't marked executable in git, so fix that first.
 
 - [?] **2.8 Crash reporting**
   Decision: opt-in reporting service, or a local "share crash log" button that keeps the privacy promise.
