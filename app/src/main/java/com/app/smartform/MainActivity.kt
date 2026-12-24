@@ -16,12 +16,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import com.app.smartform.ui.PermissionScreen
+import com.app.smartform.ui.launch.LaunchScreen
+import com.app.smartform.ui.launch.launchIsDue
 import com.app.smartform.ui.theme.SmartFormTheme
 import com.app.smartform.ui.workout.WorkoutScreen
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -51,10 +54,12 @@ private fun AppRoot() {
             !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
     }
 
+    var launching by remember { mutableStateOf(launchIsDue()) }
+
     SmartFormTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             when (cameraPermission.status) {
-                is PermissionStatus.Granted -> WorkoutScreen()
+                is PermissionStatus.Granted -> WorkoutScreen(launching)
                 else -> PermissionScreen(
                     askingFailed = askingFailed,
                     onGrant = { cameraPermission.launchPermissionRequest() },
@@ -68,6 +73,7 @@ private fun AppRoot() {
                     }
                 )
             }
+            if (launching) LaunchScreen(onDone = { launching = false })
         }
     }
 }

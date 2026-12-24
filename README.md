@@ -111,6 +111,7 @@ app/src/main/java/com/app/smartform/
 └── ui/
     ├── workout/         camera screen, cues, guide card
     ├── summary/         rep bars, advice, details
+    ├── launch/          the logo, and how it draws itself
     └── theme/           colours and type
 ```
 

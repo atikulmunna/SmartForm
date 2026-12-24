@@ -143,8 +143,11 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   Fixed: "good" and "shallow" looked nearly the same to people with red-green color blindness.
   Done when: approved on a real phone.
 
-- [ ] **N3 Launch animation**
-  The logo draws itself and the name rises in, once per cold start, in about a second.
+- [~] **N3 Launch animation**
+  The logo draws itself and the name rises in, then its brackets open onto the live camera.
+  Once per cold start, 1.4 seconds, during which the camera is already starting. A tap skips it.
+  Not shown when coming back to the app, or when the phone's animations are turned off.
+  Done when: approved on a real phone.
 
 - [~] **N4 First-time guide**
   A floating card with a realistic person: first how to pinch and how to show an open palm, then

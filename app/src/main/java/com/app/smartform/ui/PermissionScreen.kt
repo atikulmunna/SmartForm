@@ -1,6 +1,5 @@
 package com.app.smartform.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,13 +30,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.app.smartform.R
+import com.app.smartform.ui.launch.Logo
 
 @Composable
 fun PermissionScreen(
@@ -55,15 +52,7 @@ fun PermissionScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Image(
-            painter = painterResource(R.mipmap.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier
-                .size(112.dp)
-                .clip(RoundedCornerShape(28.dp))
-        )
-
-        Spacer(Modifier.height(20.dp))
+        Logo(Modifier.size(168.dp))
         Text(
             "SmartForm",
             style = MaterialTheme.typography.headlineMedium,

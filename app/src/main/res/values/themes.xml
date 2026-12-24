@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.SmartForm" parent="android:Theme.Material.NoActionBar">
+    <style name="Base.Theme.SmartForm" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/charcoal_900</item>
         <item name="android:statusBarColor">@color/charcoal_900</item>
         <item name="android:navigationBarColor">@color/charcoal_900</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <style name="Theme.SmartForm" parent="Base.Theme.SmartForm" />
 </resources>

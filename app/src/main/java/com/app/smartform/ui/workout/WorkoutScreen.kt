@@ -71,9 +71,13 @@ import kotlinx.coroutines.delay
 /** What the screen is for right now. Decides which few things are on it. */
 private enum class Stage { READY, LIVE, PAUSED, CALIBRATING, NO_CAMERA }
 
-/** The camera, full screen, with as little as possible on top: you, one number, one short cue. */
+/**
+ * The camera, full screen, with as little as possible on top: you, one number, one short cue.
+ *
+ * @param launching true while the launch animation covers this screen. Guides wait for it.
+ */
 @Composable
-fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
+fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
     val ui by vm.uiState
     val calib by vm.calib
     val notice by vm.notice
@@ -115,7 +119,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
         if (guideIndex < guides.lastIndex) guideIndex++ else closeGuides()
     }
     val nothingOpen = !showOptions && !showCalibrate && !confirmStartOver && summary == null
-    val canTeach = stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
+    val canTeach = !launching && stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
     LaunchedEffect(canTeach, seenGuides, ui.mode, withHands) {
         val due = Guide.due(ui.mode, seenGuides ?: return@LaunchedEffect, withHands)
         if (!canTeach || due.isEmpty()) return@LaunchedEffect
@@ -135,7 +139,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
     var heldGesture by remember { mutableStateOf<Gesture>(Gesture.None) }
     var holdProgress by remember { mutableFloatStateOf(0f) }
     var palmRefused by remember { mutableStateOf(false) }
-    val gesturesOn = nothingOpen && calib == null && !guideManaged
+    val gesturesOn = !launching && nothingOpen && calib == null && !guideManaged
     val freshHandFrame = handFrame?.takeIf { SystemClock.uptimeMillis() - it.timestampMs < HAND_FRESH_MS }
 
     LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn, guide) {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12 and newer put the app icon on the screen while an app starts. Ours draws itself
+         right after that (LaunchScreen), so the system only shows the plain background. -->
+    <style name="Theme.SmartForm" parent="Base.Theme.SmartForm">
+        <item name="android:windowSplashScreenBackground">@color/charcoal_900</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
