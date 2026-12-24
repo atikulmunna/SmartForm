@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PoseMath
 import com.google.mlkit.vision.pose.PoseLandmark.*
+import kotlin.math.exp
 
 data class RepResult(
     val reps: Int,
@@ -30,7 +31,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         var reps = 0
         var phase = "IDLE"
         var ema = 0.0
-        var emaInit = false
+        var lastFrameMs = 0L
         var lastTransitionMs = 0L
         var streak = 0
         var streakStartMs = 0L
@@ -98,10 +99,10 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
     ): RepResult {
         val s = states.getOrPut(mode) { State() }
 
-        val ema = smoothEma(s, rawAngle, alpha = 0.35)
+        val now = now()
+        val ema = smooth(s, rawAngle, now)
         val depth = thresholds.depthOf(ema)
 
-        val now = now()
         val canMove = (now - s.lastTransitionMs) > MIN_GAP_MS
 
         // Time spent straight isn't part of a rep.
@@ -119,7 +120,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
 
         var repFinished = false
         var repMs = 0L
-        if (s.streak >= CONFIRM_FRAMES) {
+        if (s.streak >= CONFIRM_FRAMES && now - s.streakStartMs >= CONFIRM_MS) {
             s.streak = 0
             s.lastTransitionMs = now
             s.inRep = !s.inRep
@@ -189,13 +190,13 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         return PoseMath.angleDeg(pa, pb, pc)
     }
 
-    private fun smoothEma(s: State, v: Double, alpha: Double): Double {
-        if (!s.emaInit) {
-            s.ema = v
-            s.emaInit = true
-        } else {
-            s.ema = alpha * v + (1 - alpha) * s.ema
-        }
+    /** Exponential smoothing by elapsed time, so the result doesn't depend on frame rate. */
+    private fun smooth(s: State, angle: Double, nowMs: Long): Double {
+        val first = s.phase == "IDLE"
+        val elapsed = (nowMs - s.lastFrameMs).coerceAtLeast(0L)
+        val weight = if (first) 1.0 else 1.0 - exp(-elapsed / SMOOTHING_MS)
+        s.ema += weight * (angle - s.ema)
+        s.lastFrameMs = nowMs
         return s.ema
     }
 
@@ -206,9 +207,19 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         /** Below this share of full depth the joint counts as straight. */
         const val STRAIGHT_BELOW = 0.25
 
-        /** Both guard against jitter around a boundary. */
-        const val CONFIRM_FRAMES = 3
-        const val MIN_GAP_MS = 450L
+        /**
+         * A boundary must stay crossed this long, over at least this many frames, so a single
+         * bad frame can't start or end a rep. Times rather than frame counts keep slow phones
+         * counting the same as fast ones.
+         */
+        const val CONFIRM_MS = 60L
+        const val CONFIRM_FRAMES = 2
+
+        /** Shortest time between the start and end of a rep, or between two reps. */
+        const val MIN_GAP_MS = 200L
+
+        /** How quickly the smoothed angle follows the measured one. */
+        const val SMOOTHING_MS = 77.0
 
         /** A rep counts if form was good for at least this share of it. */
         const val MIN_GOOD_FORM_SHARE = 0.5

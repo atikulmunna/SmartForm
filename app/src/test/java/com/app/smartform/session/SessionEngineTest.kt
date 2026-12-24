@@ -332,38 +332,56 @@ class SessionEngineTest {
         listOf(30, 15, 10, 8).associateWith(measure)
 
     @Test
-    fun steadyReps_countTheSameAtAnyFrameRate() {
-        val squats = atFrameRates { fps ->
-            SimulatedWorkout(SQUAT, fps).reps(10, repSeconds = 2.0) { d, _ -> squatTo(85.0, d) }.stats.reps
+    fun reps_countTheSameAtAnyFrameRate() {
+        for (seconds in listOf(1.2, 1.5, 2.0, 3.0)) {
+            val squats = atFrameRates { fps ->
+                SimulatedWorkout(SQUAT, fps).reps(10, seconds) { d, _ -> squatTo(85.0, d) }.stats.reps
+            }
+            val curls = atFrameRates { fps ->
+                SimulatedWorkout(CURL, fps).reps(10, seconds) { d, _ -> curlTo(45.0, d) }.stats.reps
+            }
+            assertEquals("${seconds}s squats", squats.mapValues { 10 }, squats)
+            assertEquals("${seconds}s curls", curls.mapValues { 10 }, curls)
         }
-        val curls = atFrameRates { fps ->
-            SimulatedWorkout(CURL, fps).reps(10, repSeconds = 2.0) { d, _ -> curlTo(45.0, d) }.stats.reps
-        }
-        assertEquals(squats.mapValues { 10 }, squats)
-        assertEquals(curls.mapValues { 10 }, curls)
     }
 
     @Test
-    fun quickReps_countTheSameAtAnyFrameRate() = knownBug("1.6", "but was:<{30=10, 15=10, 10=6, 8=1}>") {
-        val counted = atFrameRates { fps ->
-            SimulatedWorkout(SQUAT, fps).reps(10, repSeconds = 1.2) { d, _ -> squatTo(85.0, d) }.stats.reps
-        }
-        assertEquals(counted.mapValues { 10 }, counted)
-    }
-
-    @Test
-    fun rushedReps_areAllCounted() = knownBug("1.6", "expected:<10> but was:<7>") {
+    fun rushedReps_areAllCounted() {
         val stats = SimulatedWorkout(SQUAT).reps(10, repSeconds = 0.9) { d, _ -> squatTo(80.0, d) }.stats
         assertEquals(10, stats.reps)
+        assertEquals(10, stats.fast)
     }
 
     @Test
-    fun depth_readsTheSameAtAnyFrameRate() = knownBug("1.6", "depth by frame rate was {30=88, 15=84, 10=79, 8=74}") {
-        val depths = atFrameRates { fps ->
-            SimulatedWorkout(SQUAT, fps).reps(5, repSeconds = 2.0) { d, _ -> squatTo(120.0, d) }
-                .stats.repTimeline.map { it.depthPct }.average().toInt()
-        }
+    fun depthAndTempo_readTheSameAtAnyFrameRate() {
+        fun repsAt(fps: Int) = SimulatedWorkout(SQUAT, fps)
+            .reps(5, repSeconds = 2.0) { d, _ -> squatTo(120.0, d) }.stats.repTimeline
+        val depths = atFrameRates { fps -> repsAt(fps).map { it.depthPct }.average() }
+        val times = atFrameRates { fps -> repsAt(fps).map { it.tempoMs }.average() }
         assertTrue("depth by frame rate was $depths", depths.values.max() - depths.values.min() <= 5)
+        assertTrue("time by frame rate was $times", times.values.max() - times.values.min() <= 150)
+    }
+
+    @Test
+    fun jitteryLandmarks_onASlowPhone_countCorrectly() {
+        for (seed in 1L..5L) {
+            val moving = SimCamera(noisePx = 2.0, seed = seed)
+            val still = SimCamera(noisePx = 2.0, seed = seed)
+            val squats = SimulatedWorkout(SQUAT, fps = 8).reps(10) { d, _ -> moving.view(squatBody(d)) }
+            val standing = SimulatedWorkout(SQUAT, fps = 8).play(60.0) { _, _ -> still.view(squatBody(0.0)) }
+            assertEquals("seed $seed, squats", 10, squats.stats.reps)
+            assertEquals("seed $seed, standing", 0, standing.stats.reps)
+        }
+    }
+
+    @Test
+    fun oneWildFrame_neverCountsAsARep() {
+        for (fps in listOf(8, 30)) {
+            val workout = SimulatedWorkout(SQUAT, fps).play(30.0) { _, frame ->
+                flatFigure(knee = if (frame % 20 == 10) 60.0 else 175.0)
+            }
+            assertEquals("$fps fps", 0, workout.stats.reps)
+        }
     }
 
     // ---- 1.7 Alternating curls -------------------------------------------------------------

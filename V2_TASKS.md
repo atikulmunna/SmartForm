@@ -58,10 +58,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   The first rep is now checked too.
   Done when: a 0.9s squat is TOO FAST however long the rest, and pausing doesn't affect tempo.
 
-- [ ] **1.6 Counting depends on frame rate**
-  `RepCounter.kt` smooths and confirms by number of frames. Use elapsed time instead.
-  1.4 fixed steady 2s reps. Still broken: 1.2s reps at 10 fps and below, 0.9s reps at any
-  rate (the fixed 450ms gap drops some), and depth reads up to 14 points lower at 8 fps.
+- [x] **1.6 Counting depends on frame rate**
+  Smoothing and confirmation now use elapsed time instead of frame counts, and the gap that
+  dropped rushed reps is shorter.
   Done when: 1.2s and 2s reps count 10/10 at 30, 15, 10 and 8 fps, and depth stays within 5
   points.
 
