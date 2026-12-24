@@ -1,0 +1,16 @@
+# Store text as LF; let each machine check out its native endings.
+* text=auto
+
+# Scripts must keep the endings their shells expect.
+gradlew     text eol=lf
+*.sh        text eol=lf
+*.bat       text eol=crlf
+
+# Never touch binaries.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.jar  binary
+*.task binary
+*.tflite binary

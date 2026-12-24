@@ -1,0 +1,161 @@
+# SmartForm v2 tasks
+
+Worked through one at a time, top to bottom. A task is done when its "Done when" line is
+true and the unit tests pass.
+
+- **1.0.3**: fixes for problems current users are hitting. Small and safe.
+- **2.0**: "a coach you can trust". New pose engine, voice, history, sets, guided setup.
+
+Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
+
+---
+
+## Phase 0: Baseline
+
+- [x] **0.1 Build and test on any machine**
+  Add `.gitattributes`, remove the hard-coded Windows Java path from `gradle.properties`.
+  Done when: `git status` is clean of line-ending noise and unit tests pass on Mac.
+  On a machine whose default Java is not 17+, set `JAVA_HOME` instead.
+
+---
+
+## Phase 1: Release 1.0.3
+
+### Engine correctness
+
+- [ ] **1.1 End-to-end engine test harness**
+  The counter and scorer are only tested separately, which hid most of the bugs below.
+  Move the per-frame wiring out of `SessionViewModel.submitPoseFrame` into a plain class,
+  then feed it simulated front, side and tilted bodies in unit tests.
+  Done when: tests reproduce 1.2 to 1.6 and fail for the right reason.
+
+- [ ] **1.2 Form check rejects side views and tilted phones**
+  `PostureEvaluator.kt:40-47` divides tilt by shoulder width, which is near zero from the side.
+  A phone leaning about 5° also reads as uneven shoulders.
+  Skip the left/right level checks when the body is side-on, and allow for phone lean.
+  Done when: side-on push-ups and squats count 10/10 in simulation, as does a front squat
+  with the phone tilted 5°. Confirm with 10 real side-on push-ups.
+
+- [ ] **1.3 One bad frame loses a whole rep**
+  `RepCounter.kt:168` only counts if form is OK on the exact frame the rep finishes.
+  Judge form over the whole rep and smooth the form status over time.
+  Done when: brief form flickers never drop a rep; a mostly bad rep still isn't counted.
+
+- [ ] **1.4 Depth score is always 100%**
+  A rep must pass the depth target to count, and the score is measured against that same target.
+  Separate "enough to register" from "full depth". Count shallow reps and label them SHALLOW.
+  Done when: scores vary with real depth, and shallow reps are flagged instead of ignored.
+
+- [ ] **1.5 Tempo includes rest time**
+  `SessionViewModel.kt:119` measures the gap between reps. Measure the rep itself.
+  Done when: a 0.9s squat is TOO FAST however long the rest, and pausing doesn't affect tempo.
+
+- [ ] **1.6 Counting depends on frame rate**
+  `RepCounter.kt` smooths and confirms by number of frames. Use elapsed time instead.
+  Done when: full-range 2s reps count 10/10 at 30, 15, 10 and 8 fps.
+
+- [ ] **1.7 Alternating curls are missed**
+  `RepCounter.kt:199` merges both arms into one angle. Track each arm separately.
+  Done when: 20 overlapping alternating curls count as 20, and two-arm curls aren't doubled.
+
+- [ ] **1.8 Calibration can save unusable thresholds**
+  Small ranges can never be reached, and capturing the same pose twice makes tiny movements count.
+  Average several frames, reject ranges that are too small, and explain why.
+  Done when: any calibration that saves can count the movement it was made from.
+
+### Things that break a workout
+
+- [ ] **1.9 Keep the screen on during a session**
+  Done when: the screen stays on while running and times out normally otherwise.
+
+- [ ] **1.10 Stop losing workouts by accident**
+  Switching exercise, by palm or by chip, wipes the reps. Block or confirm it once reps exist.
+  Done when: no gesture can erase reps without confirmation.
+
+- [ ] **1.11 Summary screen fixes**
+  Gestures still work behind it, Back exits the app, rotation loses it, the models keep running.
+  Done when: gestures are off, Back closes the summary, rotation keeps it, models are paused.
+
+- [ ] **1.12 Permission dead end**
+  Once camera access is permanently denied, "Grant Camera Access" does nothing.
+  Done when: that case shows an "Open settings" button that works.
+
+- [ ] **1.13 Camera failure shows a blank screen**
+  `CameraPreview.kt:108-122` only logs the error.
+  Done when: a failed start retries without the hand stream, then shows a clear message.
+
+- [ ] **1.14 Calibration out of the Debug panel**
+  Add an on-screen capture button with a countdown, a Cancel button, and reset per exercise.
+  Hide the Debug chip in release builds.
+  Done when: push-ups can be calibrated without a pinch, and nothing user-facing is in Debug.
+
+- [ ] **1.15 Show the coaching tip, and clear stale warnings**
+  Tips only appear in Debug, and "too fast" stays up until the next rep.
+  Done when: the tip shows after each rep and warnings clear by themselves.
+
+### Release
+
+- [ ] **1.16 Honest store listing**
+  Add a caveat to "100% On-Device & Private": ML Kit sends device and performance data to Google.
+  Correct "single camera stream". Retake the screenshots with a real person exercising.
+
+- [ ] **1.17 Ship 1.0.3**
+  Point `keystore.properties` at the key's location on this Mac, bump the version, test the
+  signed release build on a phone, write What's New.
+  Keep `app/build/outputs/mapping` for every release so crash reports stay readable.
+  Done when: 1.0.3 installs over 1.0.2 on a real phone without uninstalling.
+
+---
+
+## Phase 2: Foundations for 2.0
+
+- [ ] **2.1 Record and replay real sets**
+  Save joint positions (never video) from the Debug panel with the true rep count.
+  Done when: at least 5 real sets per exercise replay as unit tests, including side views.
+
+- [?] **2.2 Trial: MediaPipe pose with 3D joints**
+  Compare with ML Kit on the same sets: accuracy, speed, APK size, telemetry.
+  ML Kit is about 27 MB of the 47 MB APK, and 2D angles misread squat depth from the front.
+  Decision: switch only if it is at least as accurate on the 2.1 recordings.
+
+- [ ] **2.3 One camera analysis stream for both models**
+  Preview plus two analysis streams isn't guaranteed on lower-tier cameras.
+  Run hand tracking less often during a set. Avoid a new bitmap for every frame.
+
+- [ ] **2.4 Redraw less**
+  Separate per-frame state (skeleton) from per-rep state (counts, charts).
+  Done when: stats and charts only recompose when a rep is added. Measure before and after.
+
+- [ ] **2.5 Exercises as data**
+  Replace the `when (mode)` branches with one definition per exercise, and verdict text with an enum.
+  Done when: adding an exercise touches one file plus its tests.
+
+- [ ] **2.6 Split up `MainActivity.kt` and add navigation**
+  Home, Workout, Summary, History, Settings.
+
+- [ ] **2.7 Automated builds**
+  Run unit tests and a release build on every push.
+
+- [?] **2.8 Crash reporting**
+  Decision: opt-in reporting service, or a local "share crash log" button that keeps the privacy promise.
+
+---
+
+## Phase 3: 2.0 features
+
+- [ ] **3.1 Voice and sound coaching**: spoken counts, short cues, a tone per rep, mute setting
+- [ ] **3.2 Workout screen readable from 2 metres**: huge rep number, one cue, body kept visible
+- [ ] **3.3 Guided setup**: "step back", "phone is tilted", "turn sideways", then a 3-2-1 countdown
+- [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export
+- [ ] **3.5 Sets, rep targets and rest timer**
+- [ ] **3.6 Rear camera and landscape**
+- [ ] **3.7 First-run tutorial**: practise the gestures live, reopen it from Settings
+- [ ] **3.8 Accessibility and translations**: move text to `strings.xml`, label charts for screen readers
+- [?] **3.9 New exercises**: lunge and overhead press first. Decision: which ones, after 2.5
+
+## Phase 4: Ship 2.0
+
+- [ ] **4.1 Device testing**: one low-end, one mid-range and one recent phone; 20 real reps per exercise
+- [ ] **4.2 Beta with a few current users**
+- [ ] **4.3 New screenshots, demo video, README and What's New**
+- [ ] **4.4 Release 2.0**
