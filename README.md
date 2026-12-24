@@ -49,12 +49,9 @@ Get the APK from the [latest release](https://github.com/atikulmunna/SmartForm/r
 
 | File | For | Size |
 |---|---|---|
-| [**SmartForm-arm64-v8a.apk**](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-arm64-v8a.apk) | Nearly every phone since 2017 (recommended) | 47 MB |
-| [SmartForm-armeabi-v7a.apk](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-armeabi-v7a.apk) | Older 32-bit phones | 38 MB |
-| [SmartForm-universal.apk](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-universal.apk) | Any phone, if you're not sure | 137 MB |
-
-> [!NOTE]
-> This page shows the next version, which is still being tested. The current download is 1.0.2 and looks different.
+| [**SmartForm-arm64-v8a.apk**](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-arm64-v8a.apk) | Nearly every phone since 2017 (recommended) | 49 MB |
+| [SmartForm-armeabi-v7a.apk](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-armeabi-v7a.apk) | Older 32-bit phones | 40 MB |
+| [SmartForm-universal.apk](https://github.com/atikulmunna/SmartForm/releases/latest/download/SmartForm-universal.apk) | Any phone, if you're not sure | 138 MB |
 
 ## Getting started
 

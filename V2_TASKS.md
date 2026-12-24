@@ -3,7 +3,7 @@
 Worked through one at a time, top to bottom. A task is done when its "Done when" line is
 true and the unit tests pass.
 
-- **1.0.3**: fixes for problems current users are hitting. Small and safe.
+- **1.1.0**: fixes for problems current users are hitting, and the new look. Was planned as 1.0.3.
 - **2.0**: "a coach you can trust". New pose engine, voice, history, sets, guided setup.
 
 Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
@@ -19,7 +19,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 ---
 
-## Phase 1: Release 1.0.3
+## Phase 1: Release 1.1.0
 
 ### Engine correctness
 
@@ -111,23 +111,23 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 ### Release
 
-- [ ] **1.16 Honest store listing**
-  Add a caveat to "100% On-Device & Private": ML Kit sends device and performance data to Google.
-  Correct "single camera stream" and "partial movements don't get counted" (shallow reps now
-  count, marked Shallow). The new screenshots are in
-  `marketing/screenshots`; upload them together with the new version. The old ones show the old look.
+- [~] **1.16 Honest store listing**
+  Text rewritten in `marketing/uptodown-description.txt`: says what ML Kit sends to Google, and
+  what counts as a rep. The new screenshots are in `marketing/screenshots`.
+  Done when: both are on Uptodown together with 1.1.0, in place of the old ones.
 
-- [ ] **1.17 Ship 1.0.3**
-  Point `keystore.properties` at the key's location on this Mac, bump the version, test the
-  signed release build on a phone, write What's New.
+- [~] **1.17 Ship 1.1.0**
+  Version, release notes and signed files are ready. On an emulator it installs over 1.0.2 and
+  keeps a saved calibration. Nothing is published yet.
+  Left: 1. Try it on a real phone. 2. Merge `release/1.1.0` into `master`. 3. Publish on GitHub with
+  `marketing/release-notes-1.1.0.md` and the three files. 4. Upload to Uptodown.
   Keep `app/build/outputs/mapping` for every release so crash reports stay readable.
-  Done when: 1.0.3 installs over 1.0.2 on a real phone without uninstalling.
 
 ---
 
 ## New look
 
-Branch `feat/ui-overhaul`, on top of the 1.0.3 fixes. One rule: during a set you see yourself,
+Part of 1.1.0. One rule: during a set you see yourself,
 one number, and one short cue. Everything else waits for the summary or sits behind one button.
 
 - [~] **N1 Workout screen and body lines**
