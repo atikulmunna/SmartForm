@@ -77,7 +77,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 ### Things that break a workout
 
-- [ ] **1.9 Keep the screen on during a session**
+- [x] **1.9 Keep the screen on during a session**
   Done when: the screen stays on while running and times out normally otherwise.
 
 - [ ] **1.10 Stop losing workouts by accident**
