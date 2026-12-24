@@ -1,5 +1,6 @@
 package com.app.smartform.session
 
+import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.reps.ExerciseMode.CURL
 import com.app.smartform.reps.ExerciseMode.PUSHUP
 import com.app.smartform.reps.ExerciseMode.SQUAT
@@ -19,6 +20,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Random
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Posture check, rep counting, and scoring working together, as they do in the app. */
 class SessionEngineTest {
@@ -69,6 +72,30 @@ class SessionEngineTest {
         assertEquals(0, workout.stats.reps)
     }
 
+    @Test
+    fun walkingAround_neverCounts() {
+        // Each knee bends to about 120 degrees in turn, one step per second.
+        fun knee(time: Double) = 172.0 - 52.0 * maxOf(0.0, sin(2 * PI * time))
+        val workout = SimulatedWorkout(SQUAT).play(30.0) { t, _ ->
+            flatFigure(knee = knee(t / 2), rightKnee = knee(t / 2 + 0.5))
+        }
+        assertEquals(0, workout.stats.reps)
+    }
+
+    @Test
+    fun pinchingToStartAndStop_isNotACurl() {
+        fun arm(angle: Double) = flatFigure(rightElbow = angle)
+        val workout = SimulatedWorkout(CURL)
+            .play(1.0, running = false) { _, _ -> arm(170.0) }
+            .play(1.5, running = false) { _, _ -> arm(60.0) } // hand up, pinching "start"
+            .play(0.5) { _, _ -> arm(60.0) }
+        workout.reps(3) { d, _ -> curlTo(45.0, d) }
+        workout
+            .play(1.5) { _, _ -> arm(60.0) } // hand up, pinching "stop"
+            .play(1.0, running = false) { _, _ -> arm(170.0) }
+        assertEquals(3, workout.stats.reps)
+    }
+
     // ---- 1.2 Side views and tilted phones --------------------------------------------------
 
     @Test
@@ -110,11 +137,13 @@ class SessionEngineTest {
     // ---- 2.2 Flat 2D angles ----------------------------------------------------------------
 
     @Test
-    fun squatsFrom30DegreesOffCentre_areCounted() = knownBug("2.2", "expected:<10> but was:<0>") {
-        // Form is OK here. One thigh points at the camera, so the 2D knee angle barely changes.
-        val camera = SimCamera(yawDeg = 30.0)
-        val workout = SimulatedWorkout(SQUAT).reps(10) { d, _ -> camera.view(squatBody(d)) }
-        assertEquals(10, workout.stats.reps)
+    fun fullSquats_areNotCalledShallow_fromAnyAngle() = knownBug("2.2", "[30.0]") {
+        // At 30 degrees one thigh points at the camera, so the 2D knee angle changes too little.
+        val misjudged = listOf(0.0, 15.0, 30.0, 45.0, 60.0, 90.0).filter { yaw ->
+            val camera = SimCamera(yawDeg = yaw)
+            SimulatedWorkout(SQUAT).reps(3) { d, _ -> camera.view(squatBody(d)) }.stats.shallow > 0
+        }
+        assertEquals(emptyList<Double>(), misjudged)
     }
 
     // ---- 1.3 Form flickers -----------------------------------------------------------------
@@ -193,19 +222,47 @@ class SessionEngineTest {
 
     // ---- 1.4 Depth score -------------------------------------------------------------------
 
+    /** Five reps of each exercise, bending only as far as the given angle. */
+    private fun shortReps(mode: ExerciseMode, deepest: Double) = when (mode) {
+        SQUAT -> SimulatedWorkout(SQUAT).reps(5) { d, _ -> squatTo(deepest, d) }
+        else -> SimulatedWorkout(CURL).reps(5) { d, _ -> curlTo(deepest, d) }
+    }.stats
+
     @Test
-    fun shallowSquats_areCountedAndFlagged() = knownBug("1.4", "reps counted expected:<5> but was:<0>") {
-        val stats = SimulatedWorkout(SQUAT).reps(5) { d, _ -> squatTo(125.0, d) }.stats
-        assertEquals("reps counted", 5, stats.reps)
-        assertEquals("reps flagged shallow", 5, stats.shallow)
+    fun shallowReps_areCountedAndFlagged() {
+        for ((mode, deepest) in listOf(SQUAT to 125.0, SQUAT to 135.0, CURL to 85.0, CURL to 100.0)) {
+            val stats = shortReps(mode, deepest)
+            assertEquals("$mode to $deepest, reps counted", 5, stats.reps)
+            assertEquals("$mode to $deepest, flagged shallow", 5, stats.shallow)
+            assertTrue("$mode to $deepest scored ${stats.avgScore}", stats.avgScore in 50..89)
+        }
     }
 
     @Test
-    fun depthScore_variesWithRealDepth() = knownBug("1.4", "depth readings were [100]") {
-        val readings = listOf(80.0, 105.0, 120.0, 130.0).flatMap { deepest ->
-            SimulatedWorkout(SQUAT).reps(3) { d, _ -> squatTo(deepest, d) }.stats.repTimeline.map { it.depthPct }
-        }.distinct()
-        assertTrue("depth readings were $readings", readings.size >= 3)
+    fun shallowPushups_areCountedAndFlagged() {
+        val camera = SimCamera(yawDeg = 90.0, heightM = 0.3, distanceM = 2.2)
+        val stats = SimulatedWorkout(PUSHUP).reps(5) { d, _ -> camera.view(pushupBody(0.4 * d)) }.stats
+        assertEquals(5, stats.reps)
+        assertEquals(5, stats.shallow)
+    }
+
+    @Test
+    fun repsBelowHalfDepth_areIgnored() {
+        assertEquals(0, shortReps(SQUAT, 145.0).reps)
+        assertEquals(0, shortReps(CURL, 115.0).reps)
+    }
+
+    @Test
+    fun deeperReps_scoreHigher() {
+        val scores = listOf(135.0, 128.0, 121.0, 110.0).map { shortReps(SQUAT, it).avgScore }
+        assertEquals(scores.distinct().sorted(), scores)
+    }
+
+    @Test
+    fun pushupsStoppingShortOfLockedElbows_areCounted() {
+        val camera = SimCamera(yawDeg = 90.0, heightM = 0.3, distanceM = 2.2)
+        val workout = SimulatedWorkout(PUSHUP).reps(10) { d, _ -> camera.view(pushupBody(0.05 + 0.95 * d)) }
+        assertEquals(10, workout.stats.reps)
     }
 
     // ---- 1.5 Tempo -------------------------------------------------------------------------
@@ -228,23 +285,44 @@ class SessionEngineTest {
 
     // ---- 1.6 Frame rate --------------------------------------------------------------------
 
-    @Test
-    fun squats_countTheSameAtAnyFrameRate() =
-        knownBug("1.6", "expected:<{30=10, 15=10, 10=10, 8=10}> but was:<{30=10, 15=10, 10=10, 8=") {
-            val counted = listOf(30, 15, 10, 8).associateWith { fps ->
-                SimulatedWorkout(SQUAT, fps).reps(10, repSeconds = 2.0) { d, _ -> squatTo(85.0, d) }.stats.reps
-            }
-            assertEquals(counted.mapValues { 10 }, counted)
-        }
+    /** Runs the same workout at several frame rates. */
+    private fun <T> atFrameRates(measure: (fps: Int) -> T): Map<Int, T> =
+        listOf(30, 15, 10, 8).associateWith(measure)
 
     @Test
-    fun curls_countTheSameAtAnyFrameRate() =
-        knownBug("1.6", "expected:<{30=10, 15=10, 10=10, 8=10}> but was:<{30=10, 15=10, 10=") {
-            val counted = listOf(30, 15, 10, 8).associateWith { fps ->
-                SimulatedWorkout(CURL, fps).reps(10, repSeconds = 2.0) { d, _ -> curlTo(45.0, d) }.stats.reps
-            }
-            assertEquals(counted.mapValues { 10 }, counted)
+    fun steadyReps_countTheSameAtAnyFrameRate() {
+        val squats = atFrameRates { fps ->
+            SimulatedWorkout(SQUAT, fps).reps(10, repSeconds = 2.0) { d, _ -> squatTo(85.0, d) }.stats.reps
         }
+        val curls = atFrameRates { fps ->
+            SimulatedWorkout(CURL, fps).reps(10, repSeconds = 2.0) { d, _ -> curlTo(45.0, d) }.stats.reps
+        }
+        assertEquals(squats.mapValues { 10 }, squats)
+        assertEquals(curls.mapValues { 10 }, curls)
+    }
+
+    @Test
+    fun quickReps_countTheSameAtAnyFrameRate() = knownBug("1.6", "but was:<{30=10, 15=10, 10=6, 8=1}>") {
+        val counted = atFrameRates { fps ->
+            SimulatedWorkout(SQUAT, fps).reps(10, repSeconds = 1.2) { d, _ -> squatTo(85.0, d) }.stats.reps
+        }
+        assertEquals(counted.mapValues { 10 }, counted)
+    }
+
+    @Test
+    fun rushedReps_areAllCounted() = knownBug("1.6", "expected:<10> but was:<7>") {
+        val stats = SimulatedWorkout(SQUAT).reps(10, repSeconds = 0.9) { d, _ -> squatTo(80.0, d) }.stats
+        assertEquals(10, stats.reps)
+    }
+
+    @Test
+    fun depth_readsTheSameAtAnyFrameRate() = knownBug("1.6", "depth by frame rate was {30=88, 15=84, 10=79, 8=74}") {
+        val depths = atFrameRates { fps ->
+            SimulatedWorkout(SQUAT, fps).reps(5, repSeconds = 2.0) { d, _ -> squatTo(120.0, d) }
+                .stats.repTimeline.map { it.depthPct }.average().toInt()
+        }
+        assertTrue("depth by frame rate was $depths", depths.values.max() - depths.values.min() <= 5)
+    }
 
     // ---- 1.7 Alternating curls -------------------------------------------------------------
 
@@ -254,20 +332,28 @@ class SessionEngineTest {
         assertEquals(10, workout.stats.reps)
     }
 
-    @Test
-    fun overlappingAlternatingCurls_areAllCounted() = knownBug("1.7", "expected:<20> but was:<1>") {
-        // Each arm takes 2.5s per curl, and the other arm starts before the first is back down.
-        val curl = 2.5
-        val start = 1.875
+    /** Twenty alternating curls of 2.5s each, with a new one starting every [spacing] seconds. */
+    private fun alternatingCurls(spacing: Double): SessionStats {
         fun elbow(time: Double, armOffset: Double): Double {
             val t = time - 1.0 - armOffset
-            val cycle = 2 * start
+            val cycle = 2 * spacing
             val active = t >= 0 && t < 10 * cycle
-            return angleAt(if (active) repCurve((t % cycle) / curl) else 0.0, 170.0, 45.0)
+            return angleAt(if (active) repCurve((t % cycle) / 2.5) else 0.0, 170.0, 45.0)
         }
-        val workout = SimulatedWorkout(CURL).play(1 + 20 * start + 3) { t, _ ->
-            flatFigure(leftElbow = elbow(t, 0.0), rightElbow = elbow(t, start))
-        }
-        assertEquals(20, workout.stats.reps)
+        return SimulatedWorkout(CURL).play(1 + 20 * spacing + 3) { t, _ ->
+            flatFigure(leftElbow = elbow(t, 0.0), rightElbow = elbow(t, spacing))
+        }.stats
+    }
+
+    @Test
+    fun alternatingCurls_withSomeOverlap_areAllCounted() {
+        assertEquals(20, alternatingCurls(spacing = 2.5).reps)
+        assertEquals(20, alternatingCurls(spacing = 1.875).reps)
+    }
+
+    @Test
+    fun alternatingCurls_withoutAPause_areAllCounted() = knownBug("1.7", "expected:<20> but was:<1>") {
+        // One arm goes up exactly as the other comes down.
+        assertEquals(20, alternatingCurls(spacing = 1.25).reps)
     }
 }

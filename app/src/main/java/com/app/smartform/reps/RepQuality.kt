@@ -17,20 +17,11 @@ object RepQualityEvaluator {
         tempoMs: Long
     ): RepQuality {
 
-        // Depth model: "deeper" always means a smaller joint angle (more flexed /
-        // more bent), so we measure the rep's minimum angle against the [lo, hi]
-        // span of the two thresholds. This is direction-agnostic and therefore
-        // correct for curls too, where UP (flexed, ~70°) is LOWER than DOWN
-        // (extended, ~150°) — the naive (up - down) denominator went negative there.
-        val hi = maxOf(thresholds.downThresh, thresholds.upThresh)
-        val lo = minOf(thresholds.downThresh, thresholds.upThresh)
-
+        // The most bent point of the rep, as a share of the target depth.
         val depthPct = if (repAngleMin == null) {
             0
         } else {
-            val denom = (hi - lo).coerceAtLeast(1.0)
-            val pct = ((hi - repAngleMin) / denom) * 100.0
-            pct.coerceIn(0.0, 100.0).toInt()
+            (thresholds.depthOf(repAngleMin) * 100.0).coerceIn(0.0, 100.0).toInt()
         }
 
         // ✅ Stricter, per-mode minimum rep duration (ms).
@@ -45,8 +36,10 @@ object RepQualityEvaluator {
         val tooFast = hasTempo && tempoMs < minTempoMs
         val okTempo = !hasTempo || !tooFast
 
-        val deepEnough = depthPct >= 70
-        val excellentDepth = depthPct >= 90
+        // Reps count from about half depth (see RepCounter), so anything clearly short of the
+        // target is flagged. The small allowance covers measurement error.
+        val deepEnough = depthPct >= 90
+        val excellentDepth = depthPct >= 100
 
         val score = buildScore(depthPct = depthPct, okTempo = okTempo, tooFast = tooFast)
 

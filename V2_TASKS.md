@@ -43,10 +43,12 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   not counting time at rest. The on-screen form message is steadied so it no longer flickers.
   Done when: brief form flickers never drop a rep; a mostly bad rep still isn't counted.
 
-- [ ] **1.4 Depth score is always 100%**
-  A rep must pass the depth target to count, and the score is measured against that same target.
-  Separate "enough to register" from "full depth". Count shallow reps and label them SHALLOW.
-  Same at the top: push-ups that stop just short of locked elbows (about 152°) vanish silently.
+- [x] **1.4 Depth score is always 100%**
+  Depth is now a share of the target. Reps count from half depth: under 90% is SHALLOW with a
+  lower score, 90% and up is GOOD, and reaching the target is EXCELLENT. Below half is ignored.
+  All exercises now count when the joint is straight again, so a curl counts once the arm is
+  back down, and raising a hand to pinch isn't a curl. Reps that stop just short of straight
+  at the top now count too.
   Done when: scores vary with real depth, and shallow reps are flagged instead of ignored.
 
 - [ ] **1.5 Tempo includes rest time**
@@ -55,14 +57,19 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 - [ ] **1.6 Counting depends on frame rate**
   `RepCounter.kt` smooths and confirms by number of frames. Use elapsed time instead.
-  Done when: full-range 2s reps count 10/10 at 30, 15, 10 and 8 fps.
+  1.4 fixed steady 2s reps. Still broken: 1.2s reps at 10 fps and below, 0.9s reps at any
+  rate (the fixed 450ms gap drops some), and depth reads up to 14 points lower at 8 fps.
+  Done when: 1.2s and 2s reps count 10/10 at 30, 15, 10 and 8 fps, and depth stays within 5
+  points.
 
 - [ ] **1.7 Alternating curls are missed**
-  `RepCounter.kt:199` merges both arms into one angle. Track each arm separately.
-  Done when: 20 overlapping alternating curls count as 20, and two-arm curls aren't doubled.
+  `RepCounter.currentPrimaryAngle` merges both arms into one angle. Track each arm separately.
+  1.4 fixed slightly overlapping curls. Still broken: one arm rising as the other lowers.
+  Done when: 20 non-stop alternating curls count as 20, and two-arm curls aren't doubled.
 
 - [ ] **1.8 Calibration can save unusable thresholds**
-  Small ranges can never be reached, and capturing the same pose twice makes tiny movements count.
+  Capturing the same pose twice makes tiny movements count. (Small ranges that could never be
+  reached were fixed by 1.4; keep a test for it.)
   Average several frames, reject ranges that are too small, and explain why.
   Done when: any calibration that saves can count the movement it was made from.
 
@@ -100,7 +107,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 - [ ] **1.16 Honest store listing**
   Add a caveat to "100% On-Device & Private": ML Kit sends device and performance data to Google.
-  Correct "single camera stream". Retake the screenshots with a real person exercising.
+  Correct "single camera stream" and "partial movements don't get counted" (shallow reps now
+  count, marked Shallow). Retake the screenshots with a real person exercising.
 
 - [ ] **1.17 Ship 1.0.3**
   Point `keystore.properties` at the key's location on this Mac, bump the version, test the
@@ -119,7 +127,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [?] **2.2 Trial: MediaPipe pose with 3D joints**
   Compare with ML Kit on the same sets: accuracy, speed, APK size, telemetry.
   ML Kit is about 27 MB of the 47 MB APK, and 2D angles misread squat depth from the front.
-  Squats seen from about 30° off-centre don't count at all (covered by a `knownBug` test).
+  Full squats seen from about 30° off-centre are called shallow (covered by a `knownBug` test).
   Decision: switch only if it is at least as accurate on the 2.1 recordings.
 
 - [ ] **2.3 One camera analysis stream for both models**

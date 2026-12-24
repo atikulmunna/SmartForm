@@ -66,11 +66,12 @@ Bicep curls, squats, and push-ups — each with its own rep thresholds and indep
 - Tracks rep phases and counts completed reps in real time
 - **Posture gating is phase-independent** — it checks stability/visibility that holds across a rep (body in frame, level, torso not swinging), so counting is never paused mid-rep by the movement itself
 - Form is judged over the whole rep, so a brief tracking glitch never costs one
-- Low-quality movement doesn't get credited as a valid rep
+- Reps done with bad form most of the way aren't counted
 
 ### Rep-quality feedback
-- Direction-agnostic depth model (correct for curls, squats, and push-ups)
-- Flags shallow reps and overly fast reps, with a per-rep score
+- Depth is scored against a target for each exercise, or your own calibration
+- Reps past half depth count; short ones are marked Shallow with a lower score, and anything less is ignored
+- Flags overly fast reps too, with a per-rep score
 - Maintains a recent rep timeline and a running average session score
 
 ### Calibration
@@ -96,7 +97,7 @@ SmartForm uses a state-driven Compose UI backed by a `ViewModel`:
 - **`SessionViewModel`** owns all in-session state (rep counting, posture, quality/session tallies, calibration) and exposes an immutable `SessionUiState`. It survives configuration changes and persists the selected mode via `SavedStateHandle`. Camera frames are fed in by plain method calls; hand frames land in a thread-safe `StateFlow` (they arrive on a background analyzer thread).
 - **`SessionEngine`** runs the full per-frame pipeline (posture check, rep counting, scoring) with no UI or storage code, so the pieces are tested working together.
 - **`SessionTracker`** is a pure, Android-free accumulator for per-session rep quality — unit-tested on the host JVM.
-- **`RepCounter`** is a hysteresis + confirm-frame + EMA state machine with an injectable clock, so its transitions are deterministically testable.
+- **`RepCounter`** treats every exercise as straight, bent, straight again, using a hysteresis + confirm-frame + EMA state machine with an injectable clock, so its transitions are deterministically testable.
 - **`PoseMath`** holds the shared joint-angle geometry used by rep counting and posture evaluation.
 - **Frame pipeline:** CameraX drives two `ImageAnalysis` use-cases on separate single-thread executors — `PoseProcessor` (ML Kit, YUV) and `HandProcessor` (MediaPipe, RGBA) — with `STRATEGY_KEEP_ONLY_LATEST` backpressure. Model initialization fails gracefully (a missing/corrupt hand model disables gestures instead of crashing).
 - **Charts** are drawn by hand with Compose `Canvas` (`ui/charts/`) — no external charting dependency, fully theme-aware.

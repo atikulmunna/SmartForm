@@ -29,6 +29,7 @@ fun flatFigure(
     knee: Double = 175.0,
     leftElbow: Double = 170.0,
     rightElbow: Double = 170.0,
+    rightKnee: Double = knee,
     shoulderDropPx: Float = 0f
 ): PoseFrame {
     val points = HashMap<Int, PosePoint>()
@@ -47,7 +48,7 @@ fun flatFigure(
     limb(PoseLandmark.LEFT_SHOULDER, PoseLandmark.LEFT_ELBOW, PoseLandmark.LEFT_WRIST, 300.0, 200.0 + drop, 60.0, leftElbow, 1)
     limb(PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_ELBOW, PoseLandmark.RIGHT_WRIST, 180.0, 200.0, 60.0, rightElbow, -1)
     limb(PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE, 280.0, 340.0, 90.0, knee, 1)
-    limb(PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE, 200.0, 340.0, 90.0, knee, -1)
+    limb(PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE, 200.0, 340.0, 90.0, rightKnee, -1)
     return poseFrame(points)
 }
 

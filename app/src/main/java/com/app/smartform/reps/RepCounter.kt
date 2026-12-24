@@ -8,41 +8,42 @@ import com.google.mlkit.vision.pose.PoseLandmark.*
 data class RepResult(
     val reps: Int,
     val phase: String, // "UP" / "DOWN" / "IDLE"
-    val angle: Double? = null,          // EMA-smoothed primary angle
-    val rawAngle: Double? = null,       // raw angle before EMA
-    val wantDown: Boolean? = null,
-    val wantUp: Boolean? = null,
-    val downThresh: Double? = null,
-    val upThresh: Double? = null,
-    val inDown: Boolean? = null,
-    val streak: Int = 0,
-    val canMove: Boolean? = null,
+    val angle: Double? = null, // smoothed primary angle
     /** True on the frame a full movement ended, whether or not it was good enough to count. */
     val repFinished: Boolean = false,
     val debug: String = ""
 )
 
 /**
+ * Counts reps from one joint angle. Every exercise has the same shape: start straight, bend,
+ * and straighten again. The rep counts when the joint is straight again, so a curl counts once
+ * the arm is back down.
+ *
  * @param now injectable time source (defaults to [SystemClock.uptimeMillis]).
  *            Injecting it lets the rep state machine be unit-tested deterministically.
  */
 class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
 
-    private data class State(
-        var reps: Int = 0,
-        var phase: String = "IDLE",
-        var inDown: Boolean = false,
-        var ema: Double = 0.0,
-        var emaInit: Boolean = false,
-        var lastTransitionMs: Long = 0L,
-        var streak: Int = 0,
-        // Form over the current rep, from leaving the rest position until it finishes.
-        var repFrames: Int = 0,
-        var goodFormFrames: Int = 0
-    ) {
-        fun clearForm() {
-            repFrames = 0
+    private class State {
+        var reps = 0
+        var phase = "IDLE"
+        var ema = 0.0
+        var emaInit = false
+        var lastTransitionMs = 0L
+        var streak = 0
+
+        /** True from bending far enough to count until the joint is straight again. */
+        var inRep = false
+
+        // The current movement, from first leaving the straight position.
+        var frames = 0
+        var goodFormFrames = 0
+        var ranThroughout = true
+
+        fun startMovement() {
+            frames = 0
             goodFormFrames = 0
+            ranThroughout = true
         }
     }
 
@@ -69,30 +70,12 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
     ): RepResult {
         val s = states.getOrPut(mode) { State() }
 
-        if (frame == null) {
-            return RepResult(
-                reps = s.reps,
-                phase = s.phase,
-                debug = "no-frame",
-                inDown = s.inDown,
-                streak = s.streak
-            )
-        }
-
-        val thresholds = profile.forMode(mode)
+        if (frame == null) return RepResult(s.reps, s.phase, debug = "no-frame")
 
         val raw = currentPrimaryAngle(mode, frame)
-            ?: return RepResult(
-                reps = s.reps,
-                phase = s.phase,
-                debug = "missing-joints",
-                inDown = s.inDown,
-                streak = s.streak,
-                downThresh = thresholds.downThresh,
-                upThresh = thresholds.upThresh
-            )
+            ?: return RepResult(s.reps, s.phase, debug = "missing-joints")
 
-        return updateWithAngle(mode, raw, running, thresholds, formOk)
+        return updateWithAngle(mode, raw, running, profile.forMode(mode), formOk)
     }
 
     /**
@@ -111,119 +94,49 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         val s = states.getOrPut(mode) { State() }
 
         val ema = smoothEma(s, rawAngle, alpha = 0.35)
+        val depth = thresholds.depthOf(ema)
 
         val now = now()
-        val minGapMs = 450L
-        val confirmFrames = 3
-        val canMove = (now - s.lastTransitionMs) > minGapMs
+        val canMove = (now - s.lastTransitionMs) > MIN_GAP_MS
 
-        // --- Hysteresis pads (degrees) ---
-        // Enter DOWN must be a bit "more down"
-        // Exit DOWN (go UP) can be a bit easier
-        val enterPad = 6.0
-        val exitPad = 6.0
-
-        // Semantics:
-        // - CURL: DOWN = extended (high angle), UP = flexed (low angle)
-        // - SQUAT/PUSHUP: DOWN = bent (low angle), UP = extended (high angle)
-        val (downEnter, upExit) = when (mode) {
-            ExerciseMode.CURL -> {
-                val downEnter = thresholds.downThresh + enterPad     // need a bit MORE extension to count as DOWN
-                val upExit = thresholds.upThresh - exitPad           // allow a bit LESS flex to return UP
-                downEnter to upExit
-            }
-            else -> {
-                val downEnter = thresholds.downThresh - enterPad     // need a bit MORE bend (lower) to count as DOWN
-                val upExit = thresholds.upThresh - exitPad           // allow a bit LESS extension to return UP
-                downEnter to upExit
-            }
-        }
-
-        // Determine "wantDown / wantUp" using hysteresis + current state
-        val wantDown = if (!s.inDown) {
-            when (mode) {
-                ExerciseMode.CURL -> ema > downEnter
-                else -> ema < downEnter
-            }
+        // Time spent straight isn't part of a rep.
+        if (!s.inRep && depth < STRAIGHT_BELOW) {
+            s.startMovement()
         } else {
-            // already in down; don't care about re-entering
-            false
-        }
-
-        val wantUp = if (s.inDown) {
-            when (mode) {
-                ExerciseMode.CURL -> ema < upExit
-                else -> ema > upExit
-            }
-        } else {
-            // already up; don't care about re-exiting
-            false
-        }
-
-        // The rest position is the straight one: arm down, standing, or arms locked. Time spent
-        // there isn't part of a rep. Squats and push-ups also end there, so don't clear the
-        // tally while one is still being finished.
-        val atRest = when (mode) {
-            ExerciseMode.CURL -> ema > downEnter
-            else -> ema > upExit && !s.inDown
-        }
-        if (atRest) {
-            s.clearForm()
-        } else {
-            s.repFrames++
+            s.frames++
             if (formOk) s.goodFormFrames++
+            if (!running) s.ranThroughout = false
         }
+
+        val crossed = if (s.inRep) depth < STRAIGHT_BELOW else depth > COUNTS_ABOVE
+        s.streak = if (crossed && canMove) s.streak + 1 else 0
 
         var repFinished = false
-
-        if (!s.inDown) {
-            if (wantDown && canMove) {
-                s.streak++
-                if (s.streak >= confirmFrames) {
-                    s.inDown = true
-                    s.phase = "DOWN"
-                    s.lastTransitionMs = now
-                    s.streak = 0
-                }
-            } else {
-                s.streak = 0
-                if (s.phase == "IDLE") s.phase = "UP"
-            }
-        } else {
-            if (wantUp && canMove) {
-                s.streak++
-                if (s.streak >= confirmFrames) {
-                    s.inDown = false
-                    s.phase = "UP"
-                    s.lastTransitionMs = now
-                    s.streak = 0
-                    repFinished = true
-                    val formShare = s.goodFormFrames.toDouble() / s.repFrames.coerceAtLeast(1)
-                    if (running && formShare >= MIN_GOOD_FORM_SHARE) s.reps++
-                    s.clearForm()
-                }
-            } else {
-                s.streak = 0
+        if (s.streak >= CONFIRM_FRAMES) {
+            s.streak = 0
+            s.lastTransitionMs = now
+            s.inRep = !s.inRep
+            if (!s.inRep) {
+                repFinished = true
+                // The session must have been running for the whole movement. Otherwise lowering
+                // the hand after pinching "start" would count as a curl.
+                val goodForm = s.goodFormFrames >= s.frames * MIN_GOOD_FORM_SHARE
+                if (s.ranThroughout && goodForm) s.reps++
+                s.startMovement()
             }
         }
 
-        val gap = now - s.lastTransitionMs
+        val bentPhase = if (mode == ExerciseMode.CURL) "UP" else "DOWN"
+        val straightPhase = if (mode == ExerciseMode.CURL) "DOWN" else "UP"
+        s.phase = if (s.inRep) bentPhase else straightPhase
 
         return RepResult(
             reps = s.reps,
             phase = s.phase,
             angle = ema,
-            rawAngle = rawAngle,
-            wantDown = wantDown,
-            wantUp = wantUp,
-            downThresh = thresholds.downThresh,
-            upThresh = thresholds.upThresh,
-            inDown = s.inDown,
-            streak = s.streak,
-            canMove = canMove,
             repFinished = repFinished,
-            debug = "raw=${rawAngle.toInt()} ema=${ema.toInt()} gap=${gap}ms " +
-                    "downEnter=${downEnter.toInt()} upExit=${upExit.toInt()}"
+            debug = "raw=${rawAngle.toInt()} ema=${ema.toInt()} depth=${(depth * 100).toInt()}% " +
+                    "gap=${now - s.lastTransitionMs}ms"
         )
     }
 
@@ -277,6 +190,16 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
     }
 
     private companion object {
+        /** Bending past this share of full depth makes the movement a rep. */
+        const val COUNTS_ABOVE = 0.5
+
+        /** Below this share of full depth the joint counts as straight. */
+        const val STRAIGHT_BELOW = 0.25
+
+        /** Both guard against jitter around a boundary. */
+        const val CONFIRM_FRAMES = 3
+        const val MIN_GAP_MS = 450L
+
         /** A rep counts if form was good for at least this share of it. */
         const val MIN_GOOD_FORM_SHARE = 0.5
     }

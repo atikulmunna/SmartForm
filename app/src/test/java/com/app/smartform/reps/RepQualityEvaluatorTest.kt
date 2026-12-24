@@ -28,10 +28,18 @@ class RepQualityEvaluatorTest {
     }
 
     @Test
-    fun mediumDepth_goodTempo_isGood() {
+    fun nearlyFullDepth_goodTempo_isGood() {
+        val q = eval(min = 104.5, tempoMs = 3000L) // (160-104.5)/60 = 92%
+        assertEquals(92, q.depthPct)
+        assertEquals("GOOD", q.verdict)
+    }
+
+    @Test
+    fun mediumDepth_goodTempo_isShallow_withALowerScore() {
         val q = eval(min = 115.0, tempoMs = 3000L) // (160-115)/60 = 75%
         assertEquals(75, q.depthPct)
-        assertEquals("GOOD", q.verdict)
+        assertEquals("SHALLOW", q.verdict)
+        assertEquals(75, q.score)
     }
 
     @Test
