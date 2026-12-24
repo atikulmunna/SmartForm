@@ -38,7 +38,6 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
     private val repCounter = RepCounter(now)
     private val tracker = SessionTracker()
     private val steadyPosture = SteadyPosture()
-    private var lastRepAtMs = 0L
     private var reps = 0
 
     val lastQuality: RepQuality? get() = tracker.lastQuality
@@ -58,12 +57,8 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
 
         tracker.trackAngle(running, rep.angle)
 
-        val tempo = if (lastRepAtMs == 0L) 0L else nowMs - lastRepAtMs
-        if (tracker.onRep(mode, rep.reps, thresholds, tempo)) {
-            lastRepAtMs = nowMs
-        } else if (rep.repFinished) {
-            tracker.discardRep()
-        }
+        val counted = tracker.onRep(mode, rep.reps, thresholds, rep.repMs)
+        if (rep.repFinished && !counted) tracker.discardRep()
 
         val posture = steadyPosture.update(framePosture, nowMs)
         return EngineFrame(rep, posture, posture.isGood, running && posture.isGood, thresholds)
@@ -80,7 +75,6 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
         repCounter.reset()
         tracker.reset()
         steadyPosture.reset()
-        lastRepAtMs = 0L
         reps = 0
     }
 }

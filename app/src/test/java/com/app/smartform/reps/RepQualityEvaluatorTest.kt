@@ -51,7 +51,7 @@ class RepQualityEvaluatorTest {
 
     @Test
     fun fullDepth_fastTempo_isTooFast() {
-        val q = eval(min = 100.0, tempoMs = 500L) // deep but faster than 1700ms
+        val q = eval(min = 100.0, tempoMs = 500L) // deep but faster than 1100ms
         assertEquals("TOO FAST", q.verdict)
         assertTrue("fast reps must be penalised", q.score < 60)
     }
@@ -64,16 +64,16 @@ class RepQualityEvaluatorTest {
 
     @Test
     fun tempoExactlyAtMinimum_isNotTooFast() {
-        // SQUAT minimum tempo is 1700ms; exactly 1700 is allowed.
-        val q = eval(min = 100.0, tempoMs = 1700L)
-        assertEquals("EXCELLENT", q.verdict)
+        // SQUAT minimum tempo is 1100ms; exactly 1100 is allowed.
+        assertEquals("EXCELLENT", eval(min = 100.0, tempoMs = 1100L).verdict)
+        assertEquals("TOO FAST", eval(min = 100.0, tempoMs = 1099L).verdict)
     }
 
     @Test
     fun perModeTempoThreshold_curlIsMoreLenient() {
-        // 1200ms is TOO FAST for a squat but fine for a curl.
-        val squat = RepQualityEvaluator.evaluate(ExerciseMode.SQUAT, 100.0, t, 1200L)
-        val curl = RepQualityEvaluator.evaluate(ExerciseMode.CURL, 100.0, t, 1200L)
+        // 800ms is TOO FAST for a squat but fine for a curl.
+        val squat = RepQualityEvaluator.evaluate(ExerciseMode.SQUAT, 100.0, t, 800L)
+        val curl = RepQualityEvaluator.evaluate(ExerciseMode.CURL, 100.0, t, 800L)
         assertEquals("TOO FAST", squat.verdict)
         assertEquals("EXCELLENT", curl.verdict)
     }

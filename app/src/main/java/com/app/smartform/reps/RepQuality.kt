@@ -2,7 +2,7 @@ package com.app.smartform.reps
 
 data class RepQuality(
     val depthPct: Int,          // 0..100 (how deep the rep went)
-    val tempoMs: Long,          // time from last rep to this rep
+    val tempoMs: Long,          // time under tension: the bent part of the rep, without rest
     val score: Int,             // 0..100
     val verdict: String,        // "GOOD", "SHALLOW", "TOO FAST", etc.
     val tips: String            // short guidance
@@ -24,12 +24,13 @@ object RepQualityEvaluator {
             (thresholds.depthOf(repAngleMin) * 100.0).coerceIn(0.0, 100.0).toInt()
         }
 
-        // ✅ Stricter, per-mode minimum rep duration (ms).
-        // If rep-to-rep is faster than this => TOO FAST.
+        // Shortest controlled rep. The time covers bending past a quarter of the target depth
+        // and back (see RepCounter), about two thirds of what a stopwatch would show, so
+        // these limits match full reps of roughly 1.6s, 1.4s, and 1.1s.
         val minTempoMs = when (mode) {
-            ExerciseMode.SQUAT -> 1700L   // stricter so "fast squats" get flagged
-            ExerciseMode.PUSHUP -> 1400L
-            ExerciseMode.CURL -> 1100L
+            ExerciseMode.SQUAT -> 1100L
+            ExerciseMode.PUSHUP -> 900L
+            ExerciseMode.CURL -> 700L
         }
 
         val hasTempo = tempoMs > 0L

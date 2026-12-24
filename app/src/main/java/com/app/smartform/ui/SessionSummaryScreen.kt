@@ -142,7 +142,7 @@ fun SessionSummaryScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Tempo (ms between reps)",
+                            "Time under tension",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

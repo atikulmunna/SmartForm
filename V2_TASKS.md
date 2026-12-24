@@ -51,8 +51,11 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   at the top now count too.
   Done when: scores vary with real depth, and shallow reps are flagged instead of ignored.
 
-- [ ] **1.5 Tempo includes rest time**
-  `SessionEngine.onFrame` measures the gap between reps. Measure the rep itself.
+- [x] **1.5 Tempo includes rest time**
+  Each rep is now timed by itself, from bending past a quarter of the target depth until back.
+  Shown as time under tension, about two thirds of the full rep on a stopwatch. The "too fast"
+  limits match full reps of about 1.6s (squat), 1.4s (push-up) and 1.1s (curl), as before.
+  The first rep is now checked too.
   Done when: a 0.9s squat is TOO FAST however long the rest, and pausing doesn't affect tempo.
 
 - [ ] **1.6 Counting depends on frame rate**

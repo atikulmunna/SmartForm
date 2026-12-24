@@ -595,7 +595,7 @@ private fun HudStatsCard(
                     AssistChip(onClick = { }, label = { Text(q.verdict) })
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "Depth ${q.depthPct}% · Tempo ${q.tempoMs}ms",
+                        text = "Depth ${q.depthPct}% · Tension ${"%.1f".format(q.tempoMs / 1000f)}s",
                         style = MaterialTheme.typography.bodySmall,
                         color = secondaryInk
                     )
@@ -770,7 +770,7 @@ private fun DebugPanel(
                 DebugRow("Verdict", it.verdict)
                 DebugRow("Score", it.score.toString())
                 DebugRow("Depth", "${it.depthPct}%")
-                DebugRow("Tempo", "${it.tempoMs} ms")
+                DebugRow("Tension", "${it.tempoMs} ms")
                 if (it.tips.isNotBlank()) DebugRow("Tip", it.tips)
             }
         }

@@ -11,6 +11,8 @@ data class RepResult(
     val angle: Double? = null, // smoothed primary angle
     /** True on the frame a full movement ended, whether or not it was good enough to count. */
     val repFinished: Boolean = false,
+    /** How long that movement took, from leaving the straight position to returning to it. */
+    val repMs: Long = 0L,
     val debug: String = ""
 )
 
@@ -31,16 +33,19 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         var emaInit = false
         var lastTransitionMs = 0L
         var streak = 0
+        var streakStartMs = 0L
 
         /** True from bending far enough to count until the joint is straight again. */
         var inRep = false
 
         // The current movement, from first leaving the straight position.
+        var movementStartMs = 0L
         var frames = 0
         var goodFormFrames = 0
         var ranThroughout = true
 
-        fun startMovement() {
+        fun startMovement(nowMs: Long) {
+            movementStartMs = nowMs
             frames = 0
             goodFormFrames = 0
             ranThroughout = true
@@ -101,7 +106,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
 
         // Time spent straight isn't part of a rep.
         if (!s.inRep && depth < STRAIGHT_BELOW) {
-            s.startMovement()
+            s.startMovement(now)
         } else {
             s.frames++
             if (formOk) s.goodFormFrames++
@@ -110,19 +115,23 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
 
         val crossed = if (s.inRep) depth < STRAIGHT_BELOW else depth > COUNTS_ABOVE
         s.streak = if (crossed && canMove) s.streak + 1 else 0
+        if (s.streak == 1) s.streakStartMs = now
 
         var repFinished = false
+        var repMs = 0L
         if (s.streak >= CONFIRM_FRAMES) {
             s.streak = 0
             s.lastTransitionMs = now
             s.inRep = !s.inRep
             if (!s.inRep) {
                 repFinished = true
+                // Timed to when the joint got straight, not to when that was confirmed.
+                repMs = s.streakStartMs - s.movementStartMs
                 // The session must have been running for the whole movement. Otherwise lowering
                 // the hand after pinching "start" would count as a curl.
                 val goodForm = s.goodFormFrames >= s.frames * MIN_GOOD_FORM_SHARE
                 if (s.ranThroughout && goodForm) s.reps++
-                s.startMovement()
+                s.startMovement(now)
             }
         }
 
@@ -135,6 +144,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
             phase = s.phase,
             angle = ema,
             repFinished = repFinished,
+            repMs = repMs,
             debug = "raw=${rawAngle.toInt()} ema=${ema.toInt()} depth=${(depth * 100).toInt()}% " +
                     "gap=${now - s.lastTransitionMs}ms"
         )

@@ -267,20 +267,62 @@ class SessionEngineTest {
 
     // ---- 1.5 Tempo -------------------------------------------------------------------------
 
-    @Test
-    fun rushedReps_areTooFast_howeverLongTheRest() = knownBug("1.5", "reps flagged too fast expected:<10> but was:<0>") {
-        val stats = SimulatedWorkout(SQUAT)
-            .reps(10, repSeconds = 0.9, restSeconds = 2.0) { d, _ -> squatTo(80.0, d) }.stats
-        assertEquals("reps counted", 10, stats.reps)
-        assertEquals("reps flagged too fast", 10, stats.fast)
+    /** Full-depth reps of any exercise, taking [repSeconds] each. */
+    private fun fullReps(mode: ExerciseMode, repSeconds: Double, restSeconds: Double = 0.0): SessionStats {
+        val side = SimCamera(yawDeg = 90.0, heightM = 0.3, distanceM = 2.2)
+        return SimulatedWorkout(mode).reps(10, repSeconds, restSeconds) { d, _ ->
+            when (mode) {
+                SQUAT -> squatTo(80.0, d)
+                CURL -> curlTo(45.0, d)
+                PUSHUP -> side.view(pushupBody(d))
+            }
+        }.stats
     }
 
     @Test
-    fun restBetweenReps_isNotPartOfTempo() = knownBug("1.5", "slowest tempo was 8000ms") {
-        val slowest = SimulatedWorkout(SQUAT)
-            .reps(5, repSeconds = 3.0, restSeconds = 5.0) { d, _ -> squatTo(80.0, d) }
-            .stats.repTimeline.maxOf { it.tempoMs }
-        assertTrue("slowest tempo was ${slowest}ms", slowest in 1..3_500)
+    fun rushedReps_areTooFast_howeverLongTheRest() {
+        for ((mode, seconds) in listOf(SQUAT to 1.2, PUSHUP to 1.0, CURL to 0.9)) {
+            for (rest in listOf(0.5, 2.0, 10.0)) {
+                val stats = fullReps(mode, seconds, rest)
+                assertEquals("$mode with ${rest}s rest, reps counted", 10, stats.reps)
+                assertEquals("$mode with ${rest}s rest, flagged too fast", 10, stats.fast)
+            }
+        }
+    }
+
+    @Test
+    fun controlledReps_areNeverTooFast() {
+        for ((mode, seconds) in listOf(SQUAT to 2.0, PUSHUP to 1.8, CURL to 1.5)) {
+            for (rest in listOf(0.0, 2.0)) {
+                val stats = fullReps(mode, seconds, rest)
+                assertEquals("$mode with ${rest}s rest, reps counted", 10, stats.reps)
+                assertEquals("$mode with ${rest}s rest, flagged too fast", 0, stats.fast)
+            }
+        }
+    }
+
+    @Test
+    fun repTime_isTheSame_howeverLongTheRest() {
+        for (mode in ExerciseMode.entries) {
+            val times = listOf(0.0, 3.0, 20.0).flatMap { rest ->
+                fullReps(mode, 3.0, rest).repTimeline.map { it.tempoMs }
+            }
+            assertEquals(30, times.size)
+            assertTrue("$mode rep times were ${times.distinct()}", times.max() - times.min() <= 70)
+            assertTrue("$mode rep times were ${times.distinct()}", times.min() in 1_700..3_000)
+        }
+    }
+
+    @Test
+    fun pausingBetweenReps_doesNotAffectRepTime() {
+        val workout = SimulatedWorkout(SQUAT)
+        repeat(2) {
+            workout.reps(2) { d, _ -> squatTo(80.0, d) }
+            workout.play(30.0, running = false) { _, _ -> squatTo(80.0, 0.0) }
+        }
+        val times = workout.stats.repTimeline.map { it.tempoMs }
+        assertEquals(4, times.size)
+        assertTrue("rep times were $times", times.max() - times.min() <= 70)
     }
 
     // ---- 1.6 Frame rate --------------------------------------------------------------------
