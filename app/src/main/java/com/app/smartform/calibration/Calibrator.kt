@@ -23,7 +23,7 @@ object Calibrator {
         val bent = minOf(firstAngle, secondAngle)
         val range = straight - bent
         if (range < MIN_RANGE_DEG) return CalibrationResult.TooSimilar(range)
-        if (straight < MIN_STRAIGHT_DEG) return CalibrationResult.NeverStraight
+        if (!isStraight(straight)) return CalibrationResult.NeverStraight
 
         // Aim a little inside the captured range, so normal reps reach full depth.
         val margin = range * 0.15
@@ -38,6 +38,8 @@ object Calibrator {
             }
         )
     }
+
+    fun isStraight(angle: Double): Boolean = angle >= MIN_STRAIGHT_DEG
 
     /**
      * Replaces thresholds that can't work with the defaults. Version 1.0.2 and older could save

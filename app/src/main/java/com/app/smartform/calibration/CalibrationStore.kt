@@ -62,8 +62,4 @@ class CalibrationStore(private val context: Context) {
             p[Keys.PUSHUP_UP] = profile.pushup.upThresh
         }
     }
-
-    suspend fun resetToDefaults() {
-        context.dataStore.edit { it.clear() }
-    }
 }

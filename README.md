@@ -55,7 +55,7 @@ The experience is designed around a hands-free workout loop:
 ### Hand tracking and gesture control
 - 21-point hand landmark detection using MediaPipe Tasks
 - Debounced, hold-based gestures to reduce accidental triggers
-  - `Pinch-hold` — start / stop a session (or capture a calibration pose)
+  - `Pinch-hold` — start / stop a session
   - `Open-palm-hold` — switch exercise, until you have reps to lose
 - **On-screen controls** (Start/Pause, End, mode selector) fully mirror the gestures, so the app stays usable if hand tracking is unavailable
 
@@ -76,7 +76,9 @@ Bicep curls, squats, and push-ups — each with its own rep thresholds and indep
 - Maintains a recent rep timeline and a running average session score
 
 ### Calibration
-- Per-exercise calibration adapts thresholds to the user, and refuses poses that couldn't work
+- Per-exercise calibration adapts thresholds to the user, with a reset for each exercise
+- Hands-free: one tap on **Calibrate**, then a countdown, two poses, and a beep as each is captured
+- Waits and says what to change until each pose is held still and far enough apart to work
 - Stored locally with DataStore; reset-to-defaults supported
 
 ### Session summary (graphs)
@@ -89,7 +91,7 @@ A scrollable dashboard rendered with hand-drawn Compose-Canvas charts:
 
 ### Onboarding & developer tools
 - First-run screen with a gesture how-to and on-device privacy note
-- Built-in debug panel for inspecting thresholds, angles, posture, and calibration
+- Built-in debug panel for inspecting thresholds, angles, and posture (debug builds only)
 
 ## Architecture
 
@@ -119,8 +121,11 @@ SmartForm uses a state-driven Compose UI backed by a `ViewModel`:
 ```text
 app/src/main/java/com/app/smartform/
 ├── calibration/
+│   ├── AngleSampler.kt
+│   ├── CalibrationFlow.kt
 │   ├── CalibrationModels.kt
-│   └── CalibrationStore.kt
+│   ├── CalibrationStore.kt
+│   └── Calibrator.kt
 ├── camera/
 │   ├── CameraPreview.kt
 │   └── CameraStarter.kt
@@ -150,6 +155,7 @@ app/src/main/java/com/app/smartform/
 │   ├── SessionViewModel.kt
 │   └── SteadyPosture.kt
 ├── ui/
+│   ├── CalibrationUi.kt
 │   ├── SessionSummaryScreen.kt
 │   ├── charts/Charts.kt
 │   └── theme/ (Color.kt, Theme.kt, Type.kt)
@@ -170,7 +176,7 @@ Domain logic is covered by host-JVM unit tests:
 - `RepQualityEvaluatorTest` — depth %, verdicts, tempo thresholds, curl (inverted-threshold) depth
 - `SessionTrackerTest` — verdict tallies, average score, timeline cap, snapshot
 - `PoseMathTest` — joint-angle geometry
-- `CalibratorTest`, `AngleSamplerTest` — every calibration that saves can count its own movement
+- `CalibratorTest`, `AngleSamplerTest`, `CalibrationFlowTest` — every calibration that saves can count its own movement, and poses are only captured when held in position
 - `CalibrationProfileTest` — default thresholds
 
 ## Requirements
@@ -242,7 +248,7 @@ The MediaPipe hand-landmark asset lives at `app/src/main/assets/hand_landmarker.
 - **Camera preview doesn't start** — follow the message in the app, and confirm camera permission. If only gestures are missing, the phone can't run all the camera streams at once; the on-screen buttons still work
 - **Gestures not recognized** — keep the hand in frame, improve lighting, hold the gesture steadily; on-screen buttons always work as a fallback
 - **Reps not counting** — check the form banner, make sure the selected mode matches the movement, or run calibration
-- **Calibration feels off** — reset to defaults and recapture clean top/bottom poses
+- **Calibration feels off** — tap **Calibrate** to go back to the default, or do it again
 
 ## Roadmap
 

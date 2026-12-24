@@ -42,9 +42,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -90,7 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.app.smartform.calibration.CalibrationState
+import com.app.smartform.calibration.CalibrationStep
 import com.app.smartform.camera.CameraPreview
 import com.app.smartform.camera.CameraProblem
 import com.app.smartform.camera.CameraStatus
@@ -99,15 +101,20 @@ import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.gesture.GestureHold
 import com.app.smartform.hand.HandOverlay
 import com.app.smartform.pose.SkeletonOverlay
+import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.ui.components.liquidGlass
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
+import kotlinx.coroutines.delay
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.session.ClearRequest
 import com.app.smartform.session.SessionViewModel
+import com.app.smartform.ui.CalibrationCard
+import com.app.smartform.ui.CalibrationDialog
 import com.app.smartform.ui.SessionSummaryScreen
+import com.app.smartform.ui.beep
 import com.app.smartform.ui.charts.QualityTimeline
 import com.app.smartform.ui.charts.ScoreTrendChart
 import com.app.smartform.ui.charts.StatRing
@@ -163,6 +170,7 @@ private fun AppRoot() {
 private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     val ui by vm.uiState
     val calib by vm.calib
+    val notice by vm.notice
     val handFrame by vm.handFrame.collectAsState()
 
     val clearRequest by vm.clearRequest
@@ -172,7 +180,8 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     val gestureHold = remember { GestureHold() }
     var gestureLabel by remember { mutableStateOf<String?>(null) }
     var gestureLabelUntil by remember { mutableLongStateOf(0L) }
-    val gesturesOn = clearRequest == null && summary == null
+    var showCalibrate by rememberSaveable { mutableStateOf(false) }
+    val gesturesOn = clearRequest == null && summary == null && calib == null && !showCalibrate
     val handFreshMs = 250L
 
     // Shared between the camera backdrop and the glass HUD card that blurs it.
@@ -181,12 +190,21 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     val now = SystemClock.uptimeMillis()
     val freshHandFrame = handFrame?.takeIf { now - it.timestampMs < handFreshMs }
 
-    KeepScreenOn(ui.isRunning)
+    KeepScreenOn(ui.isRunning || calib != null)
+    LaunchedEffect(calib?.step) { if (calib?.step == CalibrationStep.BENT) beep(times = 1) }
+    LaunchedEffect(notice) {
+        val shown = notice ?: return@LaunchedEffect
+        if (shown.success) beep(times = 2)
+        delay(3500)
+        vm.clearNotice()
+    }
 
     // Android 11 and older close the app on Back, which would lose the reps. Newer versions
     // only put it in the background, so do the same everywhere.
     val activity = LocalContext.current as Activity
     BackHandler(enabled = ui.isRunning || ui.reps > 0) { activity.moveTaskToBack(true) }
+
+    BackHandler(enabled = calib != null) { vm.cancelCalibration() }
 
     var showDebug by remember { mutableStateOf(false) }
     var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
@@ -206,14 +224,10 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
             minHandScore = 0.55f,
             minPalmAreaForOpenPalm = 0.016f
         )
-        val palmIgnored = ui.isRunning || calib.isActive
-        val ignored = !gesturesOn || (palmIgnored && seen == Gesture.OpenPalm)
+        val ignored = !gesturesOn || (ui.isRunning && seen == Gesture.OpenPalm)
 
         when (gestureHold.update(if (ignored) Gesture.None else seen, nowMs)) {
-            GestureHold.Action.PINCH -> if (calib.isActive) {
-                vm.captureCalibration()
-                show("Pinch → Capture")
-            } else {
+            GestureHold.Action.PINCH -> {
                 vm.toggleRunning()
                 show("Pinch → ${if (vm.uiState.value.isRunning) "Start" else "Stop"}")
             }
@@ -228,7 +242,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
         }
     }
 
-    val showGestureToast = gestureLabel != null && SystemClock.uptimeMillis() < gestureLabelUntil
+    val toast = notice?.text ?: gestureLabel?.takeIf { SystemClock.uptimeMillis() < gestureLabelUntil }
     val tooFastNow = ui.lastQuality?.verdict?.contains("TOO FAST") == true
 
     Scaffold(
@@ -281,15 +295,32 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                 HandOverlay(modifier = Modifier.fillMaxSize(), frame = freshHandFrame)
             }
 
-            // Debug chip near the top (below app bar)
-            AssistChip(
-                onClick = { showDebug = true },
-                label = { Text("Debug") },
-                leadingIcon = { Icon(Icons.Default.BugReport, contentDescription = null) },
+            // Below the app bar
+            Column(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 12.dp)
-            )
+                    .padding(top = 10.dp, end = 12.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                if (!ui.isRunning && calib == null && cameraProblem == null) {
+                    AssistChip(
+                        onClick = { showCalibrate = true },
+                        label = { Text("Calibrate") },
+                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                        // Without a backing it's unreadable when the room is bright.
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                        )
+                    )
+                }
+                if (BuildConfig.DEBUG) {
+                    AssistChip(
+                        onClick = { showDebug = true },
+                        label = { Text("Debug") },
+                        leadingIcon = { Icon(Icons.Default.BugReport, contentDescription = null) }
+                    )
+                }
+            }
 
             // Bottom HUD. The scrim only darkens the lower half (mode chips and controls) so the
             // glass stats card above it shows the camera feed instead of a dark band.
@@ -308,6 +339,11 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     .padding(top = 28.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                calib?.let { progress ->
+                    CalibrationCard(progress, onCancel = { vm.cancelCalibration() })
+                    return@Column
+                }
+
                 AnimatedVisibility(visible = cameraStatus == CameraStatus.Running(withHands = false)) {
                     WarningBanner(text = "Gesture control unavailable — use the on-screen buttons below.")
                 }
@@ -356,7 +392,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
 
                 ModeSelector(
                     current = ui.mode,
-                    enabled = !ui.isRunning && !calib.isActive,
+                    enabled = !ui.isRunning,
                     onSelect = { vm.selectMode(it) }
                 )
 
@@ -366,14 +402,10 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     onToggle = { vm.toggleRunning() },
                     onEnd = { vm.endSession() }
                 )
-
-                AnimatedVisibility(visible = calib.isActive || calib.message.isNotBlank()) {
-                    CalibrationBanner(calib = calib)
-                }
             }
 
-            // Small gesture toast
-            if (showGestureToast) {
+            // Small message about what just happened
+            if (toast != null) {
                 Surface(
                     modifier = Modifier.align(Alignment.Center),
                     tonalElevation = 8.dp,
@@ -381,9 +413,25 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                 ) {
                     Text(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        text = gestureLabel ?: ""
+                        text = toast
                     )
                 }
+            }
+
+            if (showCalibrate) {
+                CalibrationDialog(
+                    modeName = ui.modeName,
+                    isCalibrated = ui.thresholds != CalibrationProfile().forMode(ui.mode),
+                    onStart = {
+                        showCalibrate = false
+                        vm.startCalibration()
+                    },
+                    onReset = {
+                        showCalibrate = false
+                        vm.resetCalibration()
+                    },
+                    onDismiss = { showCalibrate = false }
+                )
             }
 
             // Debug bottom sheet
@@ -408,11 +456,8 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                         feedbackStatus = ui.posture.status,
                         feedbackScore = ui.posture.score,
                         feedbackDetails = ui.posture.details,
-                        calib = calib,
                         repDebug = ui.repDebug,
-                        lastQuality = ui.lastQuality,
-                        onStartCalibration = { vm.startCalibration() },
-                        onResetCalibration = { vm.resetCalibration() }
+                        lastQuality = ui.lastQuality
                     )
                 }
             }
@@ -766,27 +811,6 @@ private fun ControlsRow(
 }
 
 @Composable
-private fun CalibrationBanner(calib: CalibrationState) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f)
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            val title = if (calib.isActive) "Calibration Active" else "Calibration"
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (calib.isActive) "Step: ${calib.step}\n${calib.message}" else calib.message,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-        }
-    }
-}
-
-@Composable
 private fun DebugPanel(
     modeName: String,
     isRunning: Boolean,
@@ -803,11 +827,8 @@ private fun DebugPanel(
     feedbackStatus: String,
     feedbackScore: Int,
     feedbackDetails: String,
-    calib: CalibrationState,
     repDebug: String,
-    lastQuality: RepQuality?,
-    onStartCalibration: () -> Unit,
-    onResetCalibration: () -> Unit
+    lastQuality: RepQuality?
 ) {
     Column(
         modifier = Modifier
@@ -826,7 +847,7 @@ private fun DebugPanel(
             Column {
                 Text("Developer Debug", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Live rep-engine & calibration internals",
+                    "Live rep-engine internals",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -884,19 +905,6 @@ private fun DebugPanel(
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-
-        DebugCard("Calibration") {
-            Text(
-                if (calib.isActive) "ACTIVE · ${calib.step}\n${calib.message}" else calib.message.ifBlank { "Not running." },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onStartCalibration, enabled = !isRunning) { Text("Calibrate") }
-                OutlinedButton(onClick = onResetCalibration) { Text("Reset") }
-            }
         }
     }
 }

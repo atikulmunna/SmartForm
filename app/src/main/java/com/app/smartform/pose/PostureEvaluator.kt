@@ -12,6 +12,9 @@ data class PostureFeedback(
     val score: Int
 ) {
     val isGood: Boolean get() = status == "Good form"
+
+    /** The body is visible but [details] says what's wrong, rather than what can't be seen. */
+    val needsFixing: Boolean get() = status == "Adjust form"
 }
 
 object PostureEvaluator {

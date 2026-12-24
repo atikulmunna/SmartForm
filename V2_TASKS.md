@@ -99,9 +99,10 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   taken by another app, which recovers by itself.
   Done when: a failed start retries without the hand stream, then shows a clear message.
 
-- [ ] **1.14 Calibration out of the Debug panel**
-  Add an on-screen capture button with a countdown, a Cancel button, and reset per exercise.
-  Hide the Debug chip in release builds.
+- [x] **1.14 Calibration out of the Debug panel**
+  A Calibrate button explains it, resets the current exercise, and starts it. One tap runs both
+  poses: a countdown, then each pose is captured once it's held still, with a beep. Until then
+  it says what to change. Pinching no longer captures a pose. Debug is left out of releases.
   Done when: push-ups can be calibrated without a pinch, and nothing user-facing is in Debug.
 
 - [ ] **1.15 Show the coaching tip, and clear stale warnings**

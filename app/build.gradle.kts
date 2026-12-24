@@ -69,6 +69,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true // the Debug panel is left out of release builds
     }
 
     compileOptions {
