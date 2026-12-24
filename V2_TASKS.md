@@ -124,6 +124,32 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 ---
 
+## New look
+
+Branch `feat/ui-overhaul`, on top of the 1.0.3 fixes. One rule: during a set you see yourself,
+one number, and one short cue. Everything else waits for the summary or sits behind one button.
+
+- [~] **N1 Workout screen and body lines**
+  Full-screen camera without a title bar, cards or charts. Lime lines on the working limbs that
+  light up at full depth, thin white lines elsewhere, amber on the part that needs fixing.
+  A ring shows how long to hold a gesture. Debug sits in Options, in debug builds only.
+  Done when: it reads well from two metres on a real phone, in a bright and a dark room.
+
+- [ ] **N2 Summary and options**
+  Reps, the depth of each one, and one piece of advice. Score, chart and time under tension move
+  behind "Details". Options gains switches for sounds and body lines.
+
+- [ ] **N3 Launch animation**
+  The logo draws itself and the name rises in, once per cold start, in about a second.
+
+- [ ] **N4 First-time exercise guide**
+  A floating card with a realistic person doing the exercise and three short tips. Shown once per
+  exercise, and again from a help button. Start with one squat sample to approve.
+  Plan: MakeHuman person (CC0) rendered in Blender, as short loops under 3 MB in total.
+  Android 8 can't play animated WebP by itself, so it needs a fallback.
+
+---
+
 ## Phase 2: Foundations for 2.0
 
 - [ ] **2.1 Record and replay real sets**
@@ -149,7 +175,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Done when: adding an exercise touches one file plus its tests.
 
 - [ ] **2.6 Split up `MainActivity.kt` and add navigation**
-  Home, Workout, Summary, History, Settings.
+  Home, Workout, Summary, History, Settings. N1 already split the file; navigation is left.
 
 - [ ] **2.7 Automated builds**
   Run unit tests and a release build on every push.
@@ -163,8 +189,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 ## Phase 3: 2.0 features
 
 - [ ] **3.1 Voice and sound coaching**: spoken counts, short cues (including hips sagging in push-ups), a tone per rep, mute setting
-- [ ] **3.2 Workout screen readable from 2 metres**: huge rep number, one cue, body kept visible
-  Exercise labels also need a backing: they're unreadable when the room is bright.
+- [~] **3.2 Workout screen readable from 2 metres**: now part of N1
 - [ ] **3.3 Guided setup**: "step back", "phone is tilted", "turn sideways", then a 3-2-1 countdown
 - [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export
 - [ ] **3.5 Sets, rep targets and rest timer**
