@@ -11,7 +11,8 @@
 
 SmartForm turns your phone's front camera into a workout coach. It follows your body while you do **curls, squats and push-ups**, counts each rep, scores its depth and tempo, and tells you in a few words what to fix. You start and pause with a hand gesture, so you never have to walk back to the phone. The camera picture is analysed on the device and never leaves it.
 
-## Screenshots
+<details>
+<summary><h2>Screenshots</h2></summary>
 
 | Pinch to start | Counts and scores | Tells you what to fix | Sums it up |
 |:---:|:---:|:---:|:---:|
@@ -22,6 +23,8 @@ SmartForm turns your phone's front camera into a workout coach. It follows your 
 | <img src="marketing/readme/4-curl.webp" alt="Curls with both arms tracked" width="200"> | <img src="marketing/readme/5-push-up.webp" alt="Push-ups seen from the side" width="200"> | <img src="marketing/readme/6-guide.webp" alt="Guide card showing how to squat" width="200"> |
 
 <sub>The person is a 3D model. The tracking, counts, scores and tips are the app's own output for those pictures.</sub>
+
+</details>
 
 ## Features
 
