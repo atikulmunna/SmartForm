@@ -159,6 +159,7 @@ Domain logic is covered by host-JVM unit tests:
 ```
 
 - `SessionEngineTest` — the whole pipeline, fed by simulated bodies seen from the front, side, and a tilted phone. Bugs that aren't fixed yet are marked `knownBug`
+- `PostureEvaluatorTest` — uneven shoulders and hips, tilted phones, side views, and what push-up mode accepts
 - `RepCounterTest` — down/up transitions, hysteresis, form-gating, reset, arm selection
 - `RepQualityEvaluatorTest` — depth %, verdicts, tempo thresholds, curl (inverted-threshold) depth
 - `SessionTrackerTest` — verdict tallies, average score, timeline cap, snapshot

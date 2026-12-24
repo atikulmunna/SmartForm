@@ -5,12 +5,16 @@ import com.app.smartform.reps.ExerciseMode.PUSHUP
 import com.app.smartform.reps.ExerciseMode.SQUAT
 import com.app.smartform.testing.SimCamera
 import com.app.smartform.testing.SimulatedWorkout
+import com.app.smartform.testing.Vec
 import com.app.smartform.testing.angleAt
 import com.app.smartform.testing.flatFigure
 import com.app.smartform.testing.knownBug
 import com.app.smartform.testing.pushupBody
 import com.app.smartform.testing.repCurve
+import com.app.smartform.testing.shift
 import com.app.smartform.testing.squatBody
+import com.google.mlkit.vision.pose.PoseLandmark.LEFT_HIP
+import com.google.mlkit.vision.pose.PoseLandmark.RIGHT_HIP
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,22 +71,47 @@ class SessionEngineTest {
     // ---- 1.2 Side views and tilted phones --------------------------------------------------
 
     @Test
-    fun sideOnPushups_areCounted() = knownBug("1.2", "expected:<10> but was:<0>") {
+    fun sideOnPushups_areCounted() {
+        for (yaw in listOf(90.0, -90.0)) for (height in listOf(0.05, 0.3, 0.8)) for (roll in listOf(-8.0, 0.0, 8.0)) {
+            val camera = SimCamera(yaw, roll, height, distanceM = 2.2)
+            val workout = SimulatedWorkout(PUSHUP).reps(10) { d, _ -> camera.view(pushupBody(d)) }
+            assertEquals("side $yaw, phone at ${height}m, tilted $roll", 10, workout.stats.reps)
+        }
+    }
+
+    @Test
+    fun sideOnPushups_withSaggingHips_areCounted() {
         val camera = SimCamera(yawDeg = 90.0, heightM = 0.3, distanceM = 2.2)
-        val workout = SimulatedWorkout(PUSHUP).reps(10) { d, _ -> camera.view(pushupBody(d)) }
+        val workout = SimulatedWorkout(PUSHUP).reps(10) { d, _ ->
+            camera.view(pushupBody(d).shift(Vec(0.0, -0.05, 0.0), LEFT_HIP, RIGHT_HIP))
+        }
         assertEquals(10, workout.stats.reps)
     }
 
     @Test
-    fun sideOnSquats_areCounted() = knownBug("1.2", "expected:<10> but was:<0>") {
-        val camera = SimCamera(yawDeg = 90.0)
-        val workout = SimulatedWorkout(SQUAT).reps(10) { d, _ -> camera.view(squatBody(d)) }
-        assertEquals(10, workout.stats.reps)
+    fun squatsFromTheSideOrDiagonal_areCounted() {
+        for (yaw in listOf(-90.0, -45.0, 15.0, 45.0, 60.0, 90.0)) {
+            val camera = SimCamera(yawDeg = yaw)
+            val workout = SimulatedWorkout(SQUAT).reps(10) { d, _ -> camera.view(squatBody(d)) }
+            assertEquals("viewed from $yaw degrees", 10, workout.stats.reps)
+        }
     }
 
     @Test
-    fun squatsWithPhoneTilted5Degrees_areCounted() = knownBug("1.2", "expected:<10> but was:<0>") {
-        val camera = SimCamera(rollDeg = 5.0)
+    fun squatsWithTiltedPhone_areCounted() {
+        for (roll in listOf(-15.0, -5.0, 5.0, 15.0)) {
+            val camera = SimCamera(rollDeg = roll)
+            val workout = SimulatedWorkout(SQUAT).reps(10) { d, _ -> camera.view(squatBody(d)) }
+            assertEquals("phone tilted $roll degrees", 10, workout.stats.reps)
+        }
+    }
+
+    // ---- 2.2 Flat 2D angles ----------------------------------------------------------------
+
+    @Test
+    fun squatsFrom30DegreesOffCentre_areCounted() = knownBug("2.2", "expected:<10> but was:<0>") {
+        // Form is OK here. One thigh points at the camera, so the 2D knee angle barely changes.
+        val camera = SimCamera(yawDeg = 30.0)
         val workout = SimulatedWorkout(SQUAT).reps(10) { d, _ -> camera.view(squatBody(d)) }
         assertEquals(10, workout.stats.reps)
     }

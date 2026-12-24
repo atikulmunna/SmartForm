@@ -30,12 +30,13 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   they pass while the bug exists and fail once it's fixed, so remove the wrapper with the fix.
   Done when: tests reproduce 1.2 to 1.6 and fail for the right reason. (1.7 is covered too.)
 
-- [ ] **1.2 Form check rejects side views and tilted phones**
-  `PostureEvaluator.kt:40-47` divides tilt by shoulder width, which is near zero from the side.
-  A phone leaning about 5° also reads as uneven shoulders.
-  Skip the left/right level checks when the body is side-on, and allow for phone lean.
+- [~] **1.2 Form check rejects side views and tilted phones**
+  Code done, waiting for the phone check. Shoulders are now compared with the hips instead of
+  the screen, so a leaning phone cancels out, and the comparison is skipped when side-on.
+  Also replaced the "not standing" push-up check, which blocked slightly sagging hips but let
+  someone bent over pass.
   Done when: side-on push-ups and squats count 10/10 in simulation, as does a front squat
-  with the phone tilted 5°. Confirm with 10 real side-on push-ups.
+  with the phone tilted 5° (all true now). Confirm with 10 real side-on push-ups.
 
 - [ ] **1.3 One bad frame loses a whole rep**
   `RepCounter.kt:168` only counts if form is OK on the exact frame the rep finishes.
@@ -45,6 +46,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [ ] **1.4 Depth score is always 100%**
   A rep must pass the depth target to count, and the score is measured against that same target.
   Separate "enough to register" from "full depth". Count shallow reps and label them SHALLOW.
+  Same at the top: push-ups that stop just short of locked elbows (about 152°) vanish silently.
   Done when: scores vary with real depth, and shallow reps are flagged instead of ignored.
 
 - [ ] **1.5 Tempo includes rest time**
@@ -117,6 +119,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [?] **2.2 Trial: MediaPipe pose with 3D joints**
   Compare with ML Kit on the same sets: accuracy, speed, APK size, telemetry.
   ML Kit is about 27 MB of the 47 MB APK, and 2D angles misread squat depth from the front.
+  Squats seen from about 30° off-centre don't count at all (covered by a `knownBug` test).
   Decision: switch only if it is at least as accurate on the 2.1 recordings.
 
 - [ ] **2.3 One camera analysis stream for both models**
@@ -144,7 +147,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 ## Phase 3: 2.0 features
 
-- [ ] **3.1 Voice and sound coaching**: spoken counts, short cues, a tone per rep, mute setting
+- [ ] **3.1 Voice and sound coaching**: spoken counts, short cues (including hips sagging in push-ups), a tone per rep, mute setting
 - [ ] **3.2 Workout screen readable from 2 metres**: huge rep number, one cue, body kept visible
 - [ ] **3.3 Guided setup**: "step back", "phone is tilted", "turn sideways", then a 3-2-1 countdown
 - [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export

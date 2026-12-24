@@ -95,10 +95,10 @@ fun squatBody(depth: Double): Map<Int, Vec> {
     return joints
 }
 
-/** @param depth 0 = arms straight, 1 = chest near the floor. */
+/** @param depth 0 = arms nearly locked out (about 172 degrees), 1 = chest near the floor. */
 fun pushupBody(depth: Double): Map<Int, Vec> {
     val joints = HashMap<Int, Vec>()
-    val shoulderY = 0.60 - 0.38 * depth
+    val shoulderY = 0.615 - 0.395 * depth
     val slope = (shoulderY - 0.08) / 1.35
     for ((side, offset) in listOf(1.0 to 0, -1.0 to 1)) {
         val shoulder = Vec(side * 0.18, shoulderY, 0.65)
@@ -115,6 +115,10 @@ fun pushupBody(depth: Double): Map<Int, Vec> {
     }
     return joints
 }
+
+/** The same body with some joints shifted by [by] metres. */
+fun Map<Int, Vec>.shift(by: Vec, vararg joints: Int): Map<Int, Vec> =
+    mapValues { (type, v) -> if (type in joints) v + by else v }
 
 /**
  * A phone camera looking at the body.

@@ -3,6 +3,8 @@ package com.app.smartform.pose
 import com.app.smartform.reps.ExerciseMode
 import com.google.mlkit.vision.pose.PoseLandmark
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
 
 data class PostureFeedback(
     val status: String,
@@ -33,22 +35,8 @@ object PostureEvaluator {
         val midHipX = (lh.x + rh.x) / 2f
         val midHipY = (lh.y + rh.y) / 2f
 
-        // Generic stability checks (your existing idea, slightly stricter)
-        val shoulderTiltPx = (ls.y - rs.y)
-        val hipTiltPx = (lh.y - rh.y)
-
-        val shoulderWidth = abs(ls.x - rs.x).coerceAtLeast(1f)
-        val hipWidth = abs(lh.x - rh.x).coerceAtLeast(1f)
-
-        val shoulderTiltNorm = shoulderTiltPx / shoulderWidth
-        val hipTiltNorm = hipTiltPx / hipWidth
-
-        val shoulderBad = abs(shoulderTiltNorm) > 0.07f
-        val hipBad = abs(hipTiltNorm) > 0.09f
-
         val issues = mutableListOf<String>()
-        if (shoulderBad) issues += if (shoulderTiltNorm > 0) "Right shoulder higher" else "Left shoulder higher"
-        if (hipBad) issues += if (hipTiltNorm > 0) "Right hip higher" else "Left hip higher"
+        levelIssue(ls, rs, lh, rh)?.let { issues += it }
 
         // ---- Mode-specific “READY stance” gates ----
         fun kneeAngle(right: Boolean): Double? {
@@ -136,11 +124,12 @@ object PostureEvaluator {
                 val dy = abs(midHipY - midShoulderY)
                 val notVertical = (dx / dy.coerceAtLeast(1f)) > 0.35f
 
-                // Also ensure hips are not far above shoulders (standing)
-                val notStanding = abs(midHipY - midShoulderY) < abs(ankleY - midHipY) * 0.9f
+                // The whole body should be stretched out along the floor. Bending over or
+                // squatting also tips the torso, but keeps the ankles below the shoulders.
+                val stretchedOut = abs(ankleX - midShoulderX) > abs(ankleY - midShoulderY)
 
                 if (!notVertical) issues += "Get into push-up position"
-                if (!notStanding) issues += "Lower body (not standing)"
+                else if (!stretchedOut) issues += "Stretch your legs out behind you"
 
                 val score = when {
                     issues.isEmpty() -> 95
@@ -157,4 +146,46 @@ object PostureEvaluator {
             }
         }
     }
+
+    /**
+     * Checks that the shoulders are level with the hips, or returns null if they are (or if
+     * this view can't tell).
+     *
+     * Shoulders are compared with the hips rather than with the screen, so a phone that leans
+     * tilts both lines equally and cancels out. From the side, left and right overlap and any
+     * slope between them is just noise and perspective, so there is nothing to compare.
+     */
+    private fun levelIssue(ls: PosePoint, rs: PosePoint, lh: PosePoint, rh: PosePoint): String? {
+        val shoulderWidth = hypot(ls.x - rs.x, ls.y - rs.y)
+        val torsoLength = hypot(
+            (ls.x + rs.x) / 2f - (lh.x + rh.x) / 2f,
+            (ls.y + rs.y) / 2f - (lh.y + rh.y) / 2f
+        ).coerceAtLeast(1f)
+        if (shoulderWidth / torsoLength < MIN_FRONTAL_WIDTH_RATIO) return null
+
+        val shoulderTilt = tiltDeg(ls, rs)
+        val hipTilt = tiltDeg(lh, rh)
+        val uneven = shoulderTilt - hipTilt
+        if (abs(uneven) <= MAX_UNEVEN_DEG) return null
+
+        // Name whichever line is further from level.
+        return if (abs(shoulderTilt) >= abs(hipTilt)) {
+            if (uneven > 0) "Right shoulder higher" else "Left shoulder higher"
+        } else {
+            if (uneven > 0) "Left hip higher" else "Right hip higher"
+        }
+    }
+
+    /** Slope of a left-right joint pair in degrees. Positive when the left one is lower. */
+    private fun tiltDeg(left: PosePoint, right: PosePoint): Double =
+        Math.toDegrees(atan2((left.y - right.y).toDouble(), abs(left.x - right.x).toDouble()))
+
+    /**
+     * Shoulder width over torso length below which the body counts as turned away. Facing the
+     * camera it is about 0.7, and it shrinks towards 0 as the person turns side-on.
+     */
+    private const val MIN_FRONTAL_WIDTH_RATIO = 0.6f
+
+    /** Largest shoulder-to-hip slope difference that still counts as level. */
+    private const val MAX_UNEVEN_DEG = 10.0
 }
