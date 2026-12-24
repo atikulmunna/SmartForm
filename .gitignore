@@ -20,3 +20,6 @@ desktop.ini
 keystore.properties
 *.jks
 *.keystore
+
+# Kotlin compiler logs
+.kotlin/
