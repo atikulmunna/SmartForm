@@ -360,7 +360,7 @@ private fun ExerciseNames(current: ExerciseMode, onSelect: (ExerciseMode) -> Uni
     }
 }
 
-private val EXERCISES = listOf(
+internal val EXERCISES = listOf(
     ExerciseMode.CURL to "Curl",
     ExerciseMode.SQUAT to "Squat",
     ExerciseMode.PUSHUP to "Push-up"

@@ -114,7 +114,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [ ] **1.16 Honest store listing**
   Add a caveat to "100% On-Device & Private": ML Kit sends device and performance data to Google.
   Correct "single camera stream" and "partial movements don't get counted" (shallow reps now
-  count, marked Shallow). Retake the screenshots with a real person exercising.
+  count, marked Shallow). Retake the screenshots with the
+  person from the guide: model, room and pictures are in `smartform-releases/avatar`, outside the repo.
 
 - [ ] **1.17 Ship 1.0.3**
   Point `keystore.properties` at the key's location on this Mac, bump the version, test the
@@ -142,11 +143,13 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 - [ ] **N3 Launch animation**
   The logo draws itself and the name rises in, once per cold start, in about a second.
 
-- [ ] **N4 First-time exercise guide**
-  A floating card with a realistic person doing the exercise and three short tips. Shown once per
-  exercise, and again from a help button. Start with one squat sample to approve.
-  Plan: MakeHuman person (CC0) rendered in Blender, as short loops under 3 MB in total.
-  Android 8 can't play animated WebP by itself, so it needs a fallback.
+- [~] **N4 First-time guide**
+  A floating card with a realistic person: first how to pinch and how to show an open palm, then
+  the exercise, each with a looping animation and three short tips. Shown once, and again from a
+  help button. The gestures can be practised right on the card.
+  132 pictures, 1.6 MB, played by the app itself, so Android 8 works too.
+  The open palm now works from about 3 m (it needed 1 m), and the raised hand wins over a hanging one.
+  Done when: approved on a real phone, including the gestures from two to three metres.
 
 ---
 

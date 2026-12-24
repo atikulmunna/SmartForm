@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.app.smartform.calibration.CalibrationFlow
 import com.app.smartform.calibration.CalibrationProgress
 import com.app.smartform.calibration.CalibrationStore
+import com.app.smartform.guide.Guide
+import com.app.smartform.guide.GuideStore
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PostureFeedback
@@ -68,6 +70,7 @@ class SessionViewModel(
 ) : AndroidViewModel(app) {
 
     private val store = CalibrationStore(app)
+    private val guideStore = GuideStore(app)
     private val engine = SessionEngine()
 
     private var profile = CalibrationProfile()
@@ -99,6 +102,10 @@ class SessionViewModel(
     private val _handFrame = MutableStateFlow<HandFrame?>(null)
     val handFrame: StateFlow<HandFrame?> = _handFrame.asStateFlow()
 
+    /** The guides that have been closed before. Null until that is read from storage. */
+    private val _seenGuides = MutableStateFlow<Set<Guide>?>(null)
+    val seenGuides: StateFlow<Set<Guide>?> = _seenGuides.asStateFlow()
+
     init {
         val mode = currentMode()
         _uiState.value = _uiState.value.copy(
@@ -106,12 +113,18 @@ class SessionViewModel(
             modeName = modeName(mode),
             thresholds = thresholdsFor(mode)
         )
+        viewModelScope.launch { _seenGuides.value = guideStore.load() + _seenGuides.value.orEmpty() }
         viewModelScope.launch {
             store.profileFlow.collect { p ->
                 profile = p
                 _uiState.value = _uiState.value.copy(thresholds = thresholdsFor(currentMode()))
             }
         }
+    }
+
+    fun markSeen(guides: Collection<Guide>) {
+        _seenGuides.value = _seenGuides.value.orEmpty() + guides
+        viewModelScope.launch { guideStore.add(guides) }
     }
 
     // ---- Frame ingestion -------------------------------------------------------

@@ -15,14 +15,17 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ import com.app.smartform.camera.CameraStatus
 import com.app.smartform.gesture.Gesture
 import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.gesture.GestureHold
+import com.app.smartform.guide.Guide
 import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.session.SessionUiState
@@ -92,24 +96,64 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
         else -> Stage.READY
     }
 
+    // ---- Guides: the "how to" card ----
+    val seenGuides by vm.seenGuides.collectAsState()
+    var guides by rememberSaveable { mutableStateOf(emptyList<Guide>()) }
+    var guideIndex by rememberSaveable { mutableIntStateOf(0) }
+    var guideManaged by remember { mutableStateOf(false) }
+    val guide = guides.getOrNull(guideIndex)
+
+    val closeGuides: () -> Unit = {
+        guideManaged = false
+        vm.markSeen(guides)
+        guides = emptyList()
+    }
+    val nextGuide: () -> Unit = {
+        guideManaged = false
+        if (guideIndex < guides.lastIndex) guideIndex++ else closeGuides()
+    }
+    val nothingOpen = !showOptions && !showCalibrate && !confirmStartOver && summary == null
+    val canTeach = stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
+    LaunchedEffect(canTeach, seenGuides, ui.mode, withHands) {
+        val due = Guide.due(ui.mode, seenGuides ?: return@LaunchedEffect, withHands)
+        if (!canTeach || due.isEmpty()) return@LaunchedEffect
+        delay(500) // let the camera picture appear first
+        guides = due
+        guideIndex = 0
+    }
+    LaunchedEffect(guideManaged) {
+        if (!guideManaged) return@LaunchedEffect
+        beep(times = 1)
+        delay(1100)
+        nextGuide()
+    }
+
     // ---- Gestures: detect -> hold -> ViewModel ----
     val gestureHold = remember { GestureHold() }
     var heldGesture by remember { mutableStateOf<Gesture>(Gesture.None) }
     var holdProgress by remember { mutableFloatStateOf(0f) }
     var palmRefused by remember { mutableStateOf(false) }
-    val gesturesOn = !confirmStartOver && summary == null && calib == null && !showCalibrate && !showOptions
+    val gesturesOn = nothingOpen && calib == null && !guideManaged
     val freshHandFrame = handFrame?.takeIf { SystemClock.uptimeMillis() - it.timestampMs < HAND_FRESH_MS }
 
-    LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn) {
+    LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn, guide) {
         val nowMs = SystemClock.uptimeMillis()
         val seen = GestureDetector.detect(freshHandFrame)
-        val ignored = !gesturesOn || (ui.isRunning && seen == Gesture.OpenPalm)
+        val ignored = when {
+            !gesturesOn -> true
+            // A gesture page waits for its own gesture. On an exercise page a pinch means "Got it".
+            guide != null -> seen != (guide.target ?: Gesture.Pinch)
+            else -> ui.isRunning && seen == Gesture.OpenPalm
+        }
         val gesture = if (ignored) Gesture.None else seen
 
-        when (gestureHold.update(gesture, nowMs)) {
-            GestureHold.Action.PINCH -> vm.toggleRunning()
-            GestureHold.Action.PALM -> palmRefused = !vm.cycleMode()
-            null -> Unit
+        val action = gestureHold.update(gesture, nowMs)
+        when {
+            action == null -> Unit
+            guide?.target != null -> guideManaged = true
+            guide != null -> nextGuide()
+            action == GestureHold.Action.PINCH -> vm.toggleRunning()
+            else -> palmRefused = !vm.cycleMode()
         }
         heldGesture = gesture
         holdProgress = gestureHold.progress(nowMs)
@@ -210,7 +254,13 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
                     if (running) {
                         RoundButton(Icons.Rounded.Pause, "Pause", onClick = { vm.toggleRunning() })
                     } else {
-                        RoundButton(Icons.Rounded.Tune, "Options", onClick = { showOptions = true })
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            RoundButton(Icons.Rounded.Tune, "Options", onClick = { showOptions = true })
+                            RoundButton(Icons.AutoMirrored.Rounded.HelpOutline, "How to", onClick = {
+                                guides = Guide.help(ui.mode, withHands)
+                                guideIndex = 0
+                            })
+                        }
                     }
                 }
             }
@@ -289,6 +339,15 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
         if (confirmStartOver) {
             StartOverDialog(reps = ui.reps, onClear = vm::startOver, onKeep = vm::cancelStartOver)
         }
+
+        GuideCard(
+            page = guide?.let {
+                GuidePage(it, guideIndex, guides.size, withHands, hold = holdProgress, managed = guideManaged)
+            },
+            onNext = nextGuide,
+            onClose = closeGuides
+        )
+        BackHandler(enabled = guide != null) { closeGuides() }
 
         summary?.let { stats ->
             BackHandler { vm.returnToSession() }

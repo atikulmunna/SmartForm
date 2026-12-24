@@ -62,6 +62,10 @@ The experience is designed around a hands-free workout loop:
 ### Exercise modes
 Bicep curls, squats, and push-ups — each with its own rep thresholds and independent calibration. Push-up mode shows an in-app hint to place the phone to your side (front-camera pose tracking of a plank is unreliable).
 
+### First-time guide
+- A short animated lesson for each gesture and each exercise, shown once and reopened with the help button
+- Gestures can be practised on the card: it confirms them with the same ring the workout uses
+
 ### Form-gated rep counting
 - Tracks rep phases and counts completed reps in real time
 - Curls follow each arm on its own: alternating arms count separately, both together count once
