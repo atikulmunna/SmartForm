@@ -31,19 +31,21 @@ import kotlinx.coroutines.delay
 fun CalibrationDialog(
     modeName: String,
     isCalibrated: Boolean,
+    sounds: Boolean,
     onStart: () -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Calibrate $modeName") },
+        title = { Text("Calibrate ${modeName.lowercase()}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Sets full depth to how far you go, instead of the default.")
                 Text(
                     "Put your phone where you'll train and tap Start. You'll have a few seconds to get " +
-                        "into position, then hold two poses. A beep means the pose is saved."
+                        "into position, then hold two poses." +
+                        if (sounds) " A beep means the pose is saved." else ""
                 )
                 Text(
                     if (isCalibrated) "Now using: your calibration" else "Now using: the default",

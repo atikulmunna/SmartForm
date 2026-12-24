@@ -15,7 +15,7 @@ SmartForm turns your phone's front camera into a workout coach. It follows your 
 
 | Pinch to start | Counts and scores | Tells you what to fix | Sums it up |
 |:---:|:---:|:---:|:---:|
-| <img src="marketing/readme/1-pinch-to-start.webp" alt="Holding a pinch starts a set" width="200"> | <img src="marketing/readme/2-squat.webp" alt="Twelve squats counted, the last one perfect" width="200"> | <img src="marketing/readme/3-go-lower.webp" alt="A shallow squat gets the tip Go lower" width="200"> | <img src="marketing/readme/7-summary.webp" alt="Summary with score, rep quality and consistency" width="200"> |
+| <img src="marketing/readme/1-pinch-to-start.webp" alt="Holding a pinch starts a set" width="200"> | <img src="marketing/readme/2-squat.webp" alt="Twelve squats counted, the last one perfect" width="200"> | <img src="marketing/readme/3-go-lower.webp" alt="A shallow squat gets the tip Go lower" width="200"> | <img src="marketing/readme/7-summary.webp" alt="Summary with one bar per rep and one piece of advice" width="200"> |
 
 | Curls | Push-ups | First-time guide |
 |:---:|:---:|:---:|
@@ -31,7 +31,8 @@ SmartForm turns your phone's front camera into a workout coach. It follows your 
 - **Hands-free.** Pinch to start and pause, show an open palm to switch exercise. Every gesture also has a button.
 - **An animated guide.** The first time you open an exercise, a short loop shows how it's done. Gestures can be practised right on the card.
 - **Fits your range of motion.** One tap, then a countdown and two poses calibrate an exercise to you.
-- **A clear summary.** Average score, score per rep, rep quality, depth and time under tension.
+- **A summary at a glance.** One bar per rep and one piece of advice for the next set. The score and time under tension are a tap away.
+- **Your choice.** Body lines and sounds can be switched off.
 
 <p align="center">
   <img src="marketing/readme/guide-squat.webp" alt="Animation of a squat" width="30%">
@@ -103,9 +104,10 @@ app/src/main/java/com/app/smartform/
 ├── pose/                ML Kit pose, joint angles, form check, body lines
 ├── reps/                rep counter, scoring, thresholds
 ├── session/             engine, totals, view model
+├── settings/            what can be switched on and off
 └── ui/
     ├── workout/         camera screen, cues, guide card
-    ├── charts/          summary charts drawn on Canvas
+    ├── summary/         rep bars, advice, details
     └── theme/           colours and type
 ```
 
@@ -158,7 +160,6 @@ Then run `./gradlew :app:assembleRelease`. It builds one APK per processor type 
 
 ## Roadmap
 
-- A simpler summary, and switches for sounds and body lines
 - Spoken counts and cues
 - Workout history, sets, rep targets and a rest timer
 - More exercises

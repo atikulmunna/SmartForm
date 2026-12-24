@@ -56,12 +56,23 @@ class SessionTrackerTest {
     }
 
     @Test
-    fun timeline_isCappedAt60() {
+    fun timeline_keepsEveryRepOfALongSet() {
         val s = SessionTracker()
-        for (i in 1..65) {
-            s.addRep(ExerciseMode.SQUAT, minAngle = 100.0, thresholds = t, tempoMs = 3000L)
-        }
-        assertEquals(60, s.timeline.size)
+        s.addRep(ExerciseMode.SQUAT, minAngle = 150.0, thresholds = t, tempoMs = 3000L)
+        repeat(99) { s.addRep(ExerciseMode.SQUAT, minAngle = 100.0, thresholds = t, tempoMs = 3000L) }
+        assertEquals(100, s.timeline.size)
+        assertEquals("SHALLOW", s.timeline.first().verdict)
+    }
+
+    @Test
+    fun aRepThatIsBothFastAndShallow_countsOnce() {
+        val s = SessionTracker()
+        s.addRep(ExerciseMode.SQUAT, minAngle = 130.0, thresholds = t, tempoMs = 500L)
+        s.addRep(ExerciseMode.SQUAT, minAngle = 130.0, thresholds = t, tempoMs = 3000L)
+        s.addRep(ExerciseMode.SQUAT, minAngle = 100.0, thresholds = t, tempoMs = 3000L)
+        assertEquals("TOO FAST + SHALLOW", s.timeline.first().verdict)
+        assertEquals(listOf(1, 1, 1), listOf(s.good, s.shallow, s.fast))
+        assertEquals(s.reps, s.good + s.shallow + s.fast)
     }
 
     @Test

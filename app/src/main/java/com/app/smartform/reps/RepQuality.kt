@@ -1,12 +1,23 @@
 package com.app.smartform.reps
 
+/** What a rep counts as. Always exactly one, so the totals add up to the number of reps. */
+enum class RepRating { GOOD, SHALLOW, TOO_FAST }
+
 data class RepQuality(
     val depthPct: Int,          // 0..100 (how deep the rep went)
     val tempoMs: Long,          // time under tension: the bent part of the rep, without rest
     val score: Int,             // 0..100
     val verdict: String,        // "GOOD", "SHALLOW", "TOO FAST", etc.
     val tips: String            // one short thing to do on the next rep
-)
+) {
+    /** A rep that is both too fast and shallow counts as too fast: a slower rep usually gets deeper by itself. */
+    val rating: RepRating
+        get() = when (verdict) {
+            "EXCELLENT", "GOOD" -> RepRating.GOOD
+            "TOO FAST", "TOO FAST + SHALLOW" -> RepRating.TOO_FAST
+            else -> RepRating.SHALLOW
+        }
+}
 
 object RepQualityEvaluator {
 

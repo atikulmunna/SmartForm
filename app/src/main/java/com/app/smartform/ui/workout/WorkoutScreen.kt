@@ -59,11 +59,12 @@ import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.session.SessionUiState
 import com.app.smartform.session.SessionViewModel
+import com.app.smartform.settings.Settings
 import com.app.smartform.ui.CalibrationControls
 import com.app.smartform.ui.CalibrationDialog
 import com.app.smartform.ui.CalibrationPrompt
-import com.app.smartform.ui.SessionSummaryScreen
 import com.app.smartform.ui.beep
+import com.app.smartform.ui.summary.SummaryScreen
 import com.app.smartform.ui.theme.Charcoal900
 import kotlinx.coroutines.delay
 
@@ -79,6 +80,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
     val handFrame by vm.handFrame.collectAsState()
     val confirmStartOver by vm.confirmStartOver
     val summary by vm.summary
+    val settings = vm.settings.collectAsState().value ?: Settings()
 
     var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
     var cameraAttempt by remember { mutableIntStateOf(0) }
@@ -123,7 +125,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
     }
     LaunchedEffect(guideManaged) {
         if (!guideManaged) return@LaunchedEffect
-        beep(times = 1)
+        if (settings.sounds) beep(times = 1)
         delay(1100)
         nextGuide()
     }
@@ -167,14 +169,16 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
     }
     LaunchedEffect(notice) {
         val shown = notice ?: return@LaunchedEffect
-        if (shown.success) beep(times = 2)
+        if (shown.success && settings.sounds) beep(times = 2)
         delay(3500)
         vm.clearNotice()
     }
     val message = notice?.text ?: "Finish this set to switch exercise".takeIf { palmRefused && stage == Stage.PAUSED }
 
     KeepScreenOn(ui.isRunning || calib != null)
-    LaunchedEffect(calib?.step) { if (calib?.step == CalibrationStep.BENT) beep(times = 1) }
+    LaunchedEffect(calib?.step) {
+        if (calib?.step == CalibrationStep.BENT && settings.sounds) beep(times = 1)
+    }
 
     // Android 11 and older close the app on Back, which would lose the reps. Newer versions
     // only put it in the background, so do the same everywhere.
@@ -197,7 +201,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
             thresholds = ui.thresholds,
             issue = ui.posture.issue,
             reps = ui.reps,
-            visible = stage != Stage.PAUSED && stage != Stage.NO_CAMERA,
+            visible = settings.bodyLines && stage != Stage.PAUSED && stage != Stage.NO_CAMERA,
             modifier = Modifier.fillMaxSize()
         )
         HoldRing(
@@ -309,7 +313,9 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
         if (showOptions) {
             OptionsSheet(
                 ui = ui,
+                settings = settings,
                 isCalibrated = ui.isCalibrated,
+                onSettings = vm::changeSettings,
                 onCalibrate = {
                     showOptions = false
                     showCalibrate = true
@@ -325,6 +331,7 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
             CalibrationDialog(
                 modeName = ui.modeName,
                 isCalibrated = ui.isCalibrated,
+                sounds = settings.sounds,
                 onStart = {
                     showCalibrate = false
                     vm.startCalibration()
@@ -349,10 +356,17 @@ fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
         )
         BackHandler(enabled = guide != null) { closeGuides() }
 
-        summary?.let { stats ->
-            BackHandler { vm.returnToSession() }
-            SessionSummaryScreen(stats = stats, onDone = { vm.finishSummary() })
+        AnimatedContent(
+            targetState = summary,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) using null },
+            label = "summary",
+            modifier = Modifier.fillMaxSize()
+        ) { stats ->
+            Box(Modifier.fillMaxSize()) {
+                if (stats != null) SummaryScreen(stats, ui.mode, vm::returnToSession, vm::finishSummary)
+            }
         }
+        BackHandler(enabled = summary != null) { vm.returnToSession() }
     }
 }
 

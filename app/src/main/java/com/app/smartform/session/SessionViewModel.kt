@@ -19,6 +19,8 @@ import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
+import com.app.smartform.settings.Settings
+import com.app.smartform.settings.SettingsStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +48,6 @@ data class SessionUiState(
     val sessionGood: Int = 0,
     val sessionShallow: Int = 0,
     val sessionFast: Int = 0,
-    val repTimeline: List<RepQuality> = emptyList(),
     val repDebug: String = "",
 )
 
@@ -71,6 +72,7 @@ class SessionViewModel(
 
     private val store = CalibrationStore(app)
     private val guideStore = GuideStore(app)
+    private val settingsStore = SettingsStore(app)
     private val engine = SessionEngine()
 
     private var profile = CalibrationProfile()
@@ -106,6 +108,10 @@ class SessionViewModel(
     private val _seenGuides = MutableStateFlow<Set<Guide>?>(null)
     val seenGuides: StateFlow<Set<Guide>?> = _seenGuides.asStateFlow()
 
+    /** Null until read from storage. */
+    private val _settings = MutableStateFlow<Settings?>(null)
+    val settings: StateFlow<Settings?> = _settings.asStateFlow()
+
     init {
         val mode = currentMode()
         _uiState.value = _uiState.value.copy(
@@ -114,6 +120,10 @@ class SessionViewModel(
             thresholds = thresholdsFor(mode)
         )
         viewModelScope.launch { _seenGuides.value = guideStore.load() + _seenGuides.value.orEmpty() }
+        viewModelScope.launch {
+            val stored = settingsStore.load()
+            _settings.compareAndSet(null, stored)
+        }
         viewModelScope.launch {
             store.profileFlow.collect { p ->
                 profile = p
@@ -125,6 +135,11 @@ class SessionViewModel(
     fun markSeen(guides: Collection<Guide>) {
         _seenGuides.value = _seenGuides.value.orEmpty() + guides
         viewModelScope.launch { guideStore.add(guides) }
+    }
+
+    fun changeSettings(settings: Settings) {
+        _settings.value = settings
+        viewModelScope.launch { settingsStore.save(settings) }
     }
 
     // ---- Frame ingestion -------------------------------------------------------
@@ -154,7 +169,6 @@ class SessionViewModel(
             sessionGood = stats.good,
             sessionShallow = stats.shallow,
             sessionFast = stats.fast,
-            repTimeline = stats.repTimeline,
             repDebug = out.rep.debug,
         )
     }
@@ -225,7 +239,6 @@ class SessionViewModel(
             sessionGood = 0,
             sessionShallow = 0,
             sessionFast = 0,
-            repTimeline = emptyList(),
             repDebug = "",
             thresholds = thresholdsFor(mode),
         )

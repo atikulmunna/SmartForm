@@ -136,10 +136,12 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   A ring shows how long to hold a gesture. Debug sits in Options, in debug builds only.
   Done when: it reads well from two metres on a real phone, in a bright and a dark room.
 
-- [ ] **N2 Summary and options**
-  Reps, the depth of each one, and one piece of advice. Score, chart and time under tension move
-  behind "Details". Options gains switches for sounds and body lines.
-  Fix: a rep that is both shallow and too fast is listed twice, so the numbers don't add up.
+- [~] **N2 Summary and options**
+  Reps, the depth of each one, and one piece of advice. Score and time under tension moved
+  behind "Details". Options has switches for body lines and sounds.
+  Fixed: a rep that is both shallow and too fast was listed twice, so the numbers didn't add up.
+  Fixed: "good" and "shallow" looked nearly the same to people with red-green color blindness.
+  Done when: approved on a real phone.
 
 - [ ] **N3 Launch animation**
   The logo draws itself and the name rises in, once per cold start, in about a second.

@@ -3,11 +3,12 @@ package com.app.smartform.session
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepQualityEvaluator
+import com.app.smartform.reps.RepRating
 import com.app.smartform.reps.RepThresholds
 
 /**
  * Pure, Android-free accumulator for per-session rep quality. Owns everything the
- * summary needs (rep count, verdict tallies, running score, recent timeline) so the logic
+ * summary needs (rep count, verdict tallies, running score, every rep in order) so the logic
  * can be unit-tested on the host JVM without a ViewModel, clock, or DataStore.
  */
 class SessionTracker {
@@ -41,18 +42,12 @@ class SessionTracker {
         reps += 1
         lastQuality = q
         scoreSum += q.score
-        when (q.verdict) {
-            "GOOD", "EXCELLENT" -> good += 1
-            "SHALLOW" -> shallow += 1
-            "TOO FAST" -> fast += 1
-            "TOO FAST + SHALLOW" -> {
-                fast += 1
-                shallow += 1
-            }
+        when (q.rating) {
+            RepRating.GOOD -> good += 1
+            RepRating.SHALLOW -> shallow += 1
+            RepRating.TOO_FAST -> fast += 1
         }
-
         _timeline.add(q)
-        if (_timeline.size > 60) _timeline.removeAt(0)
     }
 
     fun snapshot(): SessionStats = SessionStats(

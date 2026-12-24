@@ -1,6 +1,7 @@
 package com.app.smartform.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.app.smartform.reps.RepRating
 
 // ---------------------------------------------------------------------------
 // SmartForm — dark athletic / neon palette
@@ -37,21 +38,17 @@ val RedContainer = Color(0xFF3A1620)
 val OnRedContainer = Color(0xFFFFB3C1)
 
 /**
- * Reserved status palette for rep quality. These are *status* colors (good / warning /
- * bad) and must always ship with a text label alongside — never color alone.
+ * What a rep was like. Always shown with a word next to it, never as color alone. The three
+ * stay apart for people with red-green color blindness.
  */
 object QualityColors {
-    val Excellent = Color(0xFF7CFF9B)
-    val Good = Color(0xFF39E67A)
-    val Shallow = Color(0xFFFFC24B)
+    val Good = NeonLime
+    val Shallow = Color(0xFFFF9F2E) // also the color of "fix this" cues
     val TooFast = Color(0xFFFF5C7A)
-    val Neutral = Color(0xFF3A4655)
 
-    fun forVerdict(verdict: String): Color = when (verdict) {
-        "EXCELLENT" -> Excellent
-        "GOOD" -> Good
-        "SHALLOW" -> Shallow
-        "TOO FAST", "TOO FAST + SHALLOW" -> TooFast
-        else -> Neutral
+    fun of(rating: RepRating): Color = when (rating) {
+        RepRating.GOOD -> Good
+        RepRating.SHALLOW -> Shallow
+        RepRating.TOO_FAST -> TooFast
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -89,6 +92,7 @@ import com.app.smartform.BuildConfig
 import com.app.smartform.camera.CameraProblem
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.session.SessionUiState
+import com.app.smartform.settings.Settings
 import com.app.smartform.ui.DebugPanel
 import com.app.smartform.ui.theme.Charcoal800
 import com.app.smartform.ui.theme.Charcoal900
@@ -296,14 +300,20 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 }
 
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true) {
+fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+    quietColor: Color = Charcoal900.copy(alpha = 0.6f)
+) {
     val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         interactionSource = source,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) NeonLime else Charcoal900.copy(alpha = 0.6f),
+            containerColor = if (primary) NeonLime else quietColor,
             contentColor = if (primary) Charcoal900 else InkHigh
         ),
         modifier = modifier
@@ -434,7 +444,9 @@ fun StartOverDialog(reps: Int, onClear: () -> Unit, onKeep: () -> Unit) {
 @Composable
 fun OptionsSheet(
     ui: SessionUiState,
+    settings: Settings,
     isCalibrated: Boolean,
+    onSettings: (Settings) -> Unit,
     onCalibrate: () -> Unit,
     onStartOver: () -> Unit,
     onDismiss: () -> Unit
@@ -470,13 +482,15 @@ fun OptionsSheet(
         }
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
-                ui.modeName,
+                "Options",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = InkHigh,
                 modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp)
             )
-            OptionRow("Calibrate", if (isCalibrated) "Your range" else "Default depth", onCalibrate)
+            OptionRow("Calibrate ${ui.modeName.lowercase()}", if (isCalibrated) "Your range" else "Default depth", onCalibrate)
+            SwitchRow("Body lines", settings.bodyLines) { onSettings(settings.copy(bodyLines = it)) }
+            SwitchRow("Sounds", settings.sounds) { onSettings(settings.copy(sounds = it)) }
             if (ui.reps > 0) OptionRow("Start over", repCount(ui.reps), onStartOver)
             // Only in builds made for development. Releases don't contain it at all.
             if (BuildConfig.DEBUG) OptionRow("Debug", null) { showDebug = true }
@@ -497,5 +511,29 @@ private fun OptionRow(title: String, value: String?, onClick: () -> Unit) {
         Text(title, fontSize = 18.sp, color = InkHigh)
         Spacer(Modifier.weight(1f))
         if (value != null) Text(value, fontSize = 16.sp, color = InkMuted)
+    }
+}
+
+/** The whole row switches, not only the small switch at its end. */
+@Composable
+private fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(on, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, Modifier.weight(1f), fontSize = 18.sp, color = InkHigh)
+        Switch(
+            checked = on,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                uncheckedThumbColor = InkMuted,
+                uncheckedBorderColor = InkMuted,
+                uncheckedTrackColor = Color.Transparent
+            )
+        )
     }
 }
