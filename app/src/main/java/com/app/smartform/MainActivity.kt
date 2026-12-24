@@ -243,7 +243,6 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     }
 
     val toast = notice?.text ?: gestureLabel?.takeIf { SystemClock.uptimeMillis() < gestureLabelUntil }
-    val tooFastNow = ui.lastQuality?.verdict?.contains("TOO FAST") == true
 
     Scaffold(
         topBar = {
@@ -355,9 +354,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     )
                 }
 
-                AnimatedVisibility(visible = tooFastNow) {
-                    WarningBanner(text = "You're going too fast — slow down for controlled reps.")
-                }
+                RepTip(ui.justFinished)
 
                 if (cameraProblem != null) {
                     CameraProblemCard(cameraProblem, onRetry = { cameraAttempt++ })
@@ -435,7 +432,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
             }
 
             // Debug bottom sheet
-            if (showDebug) {
+            if (BuildConfig.DEBUG && showDebug) {
                 ModalBottomSheet(
                     onDismissRequest = { showDebug = false },
                     dragHandle = { BottomSheetDefaults.DragHandle() }
@@ -607,6 +604,36 @@ private fun CoachHintBanner(text: String) {
                 text = text,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+/** What to do on the next rep. Appears after each rep and goes away by itself. */
+@Composable
+private fun RepTip(rep: RepQuality?) {
+    // Remembered so the text stays put while the banner is animating away.
+    var shown by remember { mutableStateOf(rep) }
+    LaunchedEffect(rep) { if (rep != null) shown = rep }
+    val quality = rep ?: shown ?: return
+
+    val colors = MaterialTheme.colorScheme
+    val (container, ink) = when {
+        "TOO FAST" in quality.verdict -> colors.errorContainer to colors.onErrorContainer
+        quality.verdict == "SHALLOW" -> colors.tertiaryContainer to colors.onTertiaryContainer
+        else -> colors.secondaryContainer to colors.onSecondaryContainer
+    }
+    AnimatedVisibility(visible = rep != null) {
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = container.copy(alpha = 0.92f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                text = quality.tips,
+                color = ink,
+                style = MaterialTheme.typography.titleLarge
             )
         }
     }

@@ -22,7 +22,9 @@ data class EngineFrame(
     val posture: PostureFeedback,
     val formOk: Boolean,
     val effectiveRunning: Boolean,
-    val thresholds: RepThresholds
+    val thresholds: RepThresholds,
+    /** The last rep, for a few seconds after it, so its tip can be shown and then clears. */
+    val justFinished: RepQuality?
 )
 
 /**
@@ -38,6 +40,7 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
     private val repCounter = RepCounter(now)
     private val tracker = SessionTracker()
     private val steadyPosture = SteadyPosture()
+    private var lastRepAtMs = 0L
 
     val lastQuality: RepQuality? get() = tracker.lastQuality
 
@@ -53,9 +56,11 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
 
         val rep = repCounter.update(mode, frame, running, profile, formOk = framePosture.isGood)
         for (r in rep.counted) tracker.addRep(mode, r.minAngle, thresholds, r.durationMs)
+        if (rep.counted.isNotEmpty()) lastRepAtMs = nowMs
+        val justFinished = lastQuality?.takeIf { nowMs - lastRepAtMs < TIP_MS }
 
         val posture = steadyPosture.update(framePosture, nowMs)
-        return EngineFrame(rep, posture, posture.isGood, running && posture.isGood, thresholds)
+        return EngineFrame(rep, posture, posture.isGood, running && posture.isGood, thresholds, justFinished)
     }
 
     /** Session totals so far. */
@@ -69,5 +74,10 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
         repCounter.reset()
         tracker.reset()
         steadyPosture.reset()
+    }
+
+    private companion object {
+        /** Long enough to read, and to last until the next rep at a normal pace. */
+        const val TIP_MS = 4_000L
     }
 }

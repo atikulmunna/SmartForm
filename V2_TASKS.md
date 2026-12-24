@@ -105,8 +105,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   it says what to change. Pinching no longer captures a pose. Debug is left out of releases.
   Done when: push-ups can be calibrated without a pinch, and nothing user-facing is in Debug.
 
-- [ ] **1.15 Show the coaching tip, and clear stale warnings**
-  Tips only appear in Debug, and "too fast" stays up until the next rep.
+- [x] **1.15 Show the coaching tip, and clear stale warnings**
+  One line after every rep says what to do next, worded for the exercise. It clears after 4s.
   Done when: the tip shows after each rep and warnings clear by themselves.
 
 ### Release
@@ -164,7 +164,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 - [ ] **3.1 Voice and sound coaching**: spoken counts, short cues (including hips sagging in push-ups), a tone per rep, mute setting
 - [ ] **3.2 Workout screen readable from 2 metres**: huge rep number, one cue, body kept visible
-  Exercise and Debug labels also need a backing: they're unreadable when the room is bright.
+  Exercise labels also need a backing: they're unreadable when the room is bright.
 - [ ] **3.3 Guided setup**: "step back", "phone is tilted", "turn sideways", then a 3-2-1 countdown
 - [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export
 - [ ] **3.5 Sets, rep targets and rest timer**

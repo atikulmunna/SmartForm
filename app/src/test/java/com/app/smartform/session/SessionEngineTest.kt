@@ -472,4 +472,23 @@ class SessionEngineTest {
             assertEquals("seed $seed, $fps fps", 10, workout.stats.reps)
         }
     }
+
+    // ---- 1.15 Tips ----
+
+    @Test
+    fun tip_showsAfterARep_thenClears() {
+        val workout = SimulatedWorkout(SQUAT).reps(1, repSeconds = 0.9) { d, _ -> squatTo(80.0, d) }
+        assertEquals("TOO FAST", workout.lastFrame?.justFinished?.verdict)
+        workout.play(4.0) { _, _ -> squatTo(80.0, 0.0) }
+        assertEquals(null, workout.lastFrame?.justFinished)
+        assertEquals("the rep itself is still recorded", 1, workout.stats.fast)
+    }
+
+    @Test
+    fun tip_isAlwaysAboutTheLatestRep() {
+        val workout = SimulatedWorkout(SQUAT)
+        workout.reps(1, repSeconds = 0.9) { d, _ -> squatTo(80.0, d) }
+        workout.reps(1, repSeconds = 2.5) { d, _ -> squatTo(80.0, d) }
+        assertEquals("EXCELLENT", workout.lastFrame?.justFinished?.verdict)
+    }
 }

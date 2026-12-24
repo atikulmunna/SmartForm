@@ -95,4 +95,15 @@ class RepQualityEvaluatorTest {
         val worst = eval(min = 160.0, tempoMs = 100L) // 0% depth + fast
         assertTrue(worst.score in 0..100)
     }
+
+    @Test
+    fun tips_suitTheExercise() {
+        val curl = RepThresholds(downThresh = 150.0, upThresh = 70.0)
+        val shortCurl = RepQualityEvaluator.evaluate(ExerciseMode.CURL, 95.0, curl, 3000L)
+        assertEquals("Too short. Try to curl all the way up.", shortCurl.tips)
+        assertEquals("Too short. Try to squat lower.", eval(min = 120.0, tempoMs = 3000L).tips)
+        assertEquals("Too fast. Slow down and lower your chest further.", eval(120.0, 300L, ExerciseMode.PUSHUP).tips)
+        assertEquals("Too fast. Slow down.", eval(min = 100.0, tempoMs = 300L).tips)
+        assertEquals("Perfect rep!", eval(min = 100.0, tempoMs = 3000L).tips)
+    }
 }

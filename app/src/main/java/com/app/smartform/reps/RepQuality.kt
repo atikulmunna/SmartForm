@@ -5,7 +5,7 @@ data class RepQuality(
     val tempoMs: Long,          // time under tension: the bent part of the rep, without rest
     val score: Int,             // 0..100
     val verdict: String,        // "GOOD", "SHALLOW", "TOO FAST", etc.
-    val tips: String            // short guidance
+    val tips: String            // one short thing to do on the next rep
 )
 
 object RepQualityEvaluator {
@@ -54,13 +54,18 @@ object RepQualityEvaluator {
             else -> "GOOD"
         }
 
+        val goFurther = when (mode) {
+            ExerciseMode.SQUAT -> "squat lower"
+            ExerciseMode.PUSHUP -> "lower your chest further"
+            ExerciseMode.CURL -> "curl all the way up"
+        }
         val tips = when (verdict) {
             "NO DATA" -> "Keep more joints in frame."
-            "TOO FAST + SHALLOW" -> "You're going too fast — slow down and go deeper."
-            "TOO FAST" -> "You're going too fast — slow the tempo."
-            "SHALLOW" -> "Go deeper for a full rep."
-            "EXCELLENT" -> "Perfect rep — keep it controlled."
-            else -> "Nice rep — keep it controlled."
+            "TOO FAST + SHALLOW" -> "Too fast. Slow down and $goFurther."
+            "TOO FAST" -> "Too fast. Slow down."
+            "SHALLOW" -> "Too short. Try to $goFurther."
+            "EXCELLENT" -> "Perfect rep!"
+            else -> "Good rep. Go a little further for a perfect one."
         }
 
         return RepQuality(

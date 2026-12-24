@@ -72,6 +72,7 @@ Bicep curls, squats, and push-ups — each with its own rep thresholds and indep
 ### Rep-quality feedback
 - Depth is scored against a target for each exercise, or your own calibration
 - Reps past half depth count; short ones are marked Shallow with a lower score, and anything less is ignored
+- Shows a short tip after every rep, worded for the exercise
 - Flags overly fast reps too, however long you rest between them, with a per-rep score
 - Maintains a recent rep timeline and a running average session score
 

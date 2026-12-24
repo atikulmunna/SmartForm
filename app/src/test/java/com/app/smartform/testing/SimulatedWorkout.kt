@@ -3,6 +3,7 @@ package com.app.smartform.testing
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.session.EngineFrame
 import com.app.smartform.session.SessionEngine
 import com.app.smartform.session.SessionStats
 import kotlin.math.PI
@@ -18,6 +19,10 @@ class SimulatedWorkout(private val mode: ExerciseMode, private val fps: Int = 30
     private val engine = SessionEngine { clockMs }
     private var frameIndex = 0
 
+    /** What the app would show after the last frame played. */
+    var lastFrame: EngineFrame? = null
+        private set
+
     /** Plays [seconds] of movement. [pose] gets the time in seconds and the overall frame number. */
     fun play(
         seconds: Double,
@@ -28,7 +33,7 @@ class SimulatedWorkout(private val mode: ExerciseMode, private val fps: Int = 30
         val frames = (seconds * fps).toInt()
         for (i in 0 until frames) {
             clockMs = startMs + i * 1000L / fps
-            engine.onFrame(pose(i.toDouble() / fps, frameIndex++), mode, running, CalibrationProfile())
+            lastFrame = engine.onFrame(pose(i.toDouble() / fps, frameIndex++), mode, running, CalibrationProfile())
         }
         clockMs = startMs + frames * 1000L / fps
         return this
