@@ -90,8 +90,8 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   to the paused session with its reps, so tapping End by mistake loses nothing.
   Done when: gestures are off, Back closes the summary, rotation keeps it, models are paused.
 
-- [ ] **1.12 Permission dead end**
-  Once camera access is permanently denied, "Grant Camera Access" does nothing.
+- [x] **1.12 Permission dead end**
+  Once camera access is permanently denied, asking does nothing, so the screen now offers settings.
   Done when: that case shows an "Open settings" button that works.
 
 - [ ] **1.13 Camera failure shows a blank screen**

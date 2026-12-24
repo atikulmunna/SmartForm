@@ -2,8 +2,11 @@ package com.app.smartform
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,9 +22,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CameraAlt
@@ -33,6 +39,7 @@ import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Warning
@@ -65,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.app.smartform.calibration.CalibrationState
 import com.app.smartform.camera.CameraPreview
@@ -115,13 +124,32 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 private fun AppRoot() {
-    val cameraPermission = rememberPermissionState(Manifest.permission.CAMERA)
+    val activity = LocalContext.current as Activity
+
+    // Android stops showing its question after a second "Don't allow", and then only its
+    // settings can turn the camera on. It doesn't say so, but offers no explanation either.
+    var askingFailed by rememberSaveable { mutableStateOf(false) }
+    val cameraPermission = rememberPermissionState(Manifest.permission.CAMERA) { granted ->
+        askingFailed = !granted &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+    }
 
     SmartFormTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             when (cameraPermission.status) {
                 is PermissionStatus.Granted -> CameraScreen()
-                else -> PermissionScreen(onGrant = { cameraPermission.launchPermissionRequest() })
+                else -> PermissionScreen(
+                    askingFailed = askingFailed,
+                    onGrant = { cameraPermission.launchPermissionRequest() },
+                    onOpenSettings = {
+                        activity.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", activity.packageName, null)
+                            )
+                        )
+                    }
+                )
             }
         }
     }
@@ -885,10 +913,17 @@ private fun DebugRow(label: String, value: String) {
 }
 
 @Composable
-private fun PermissionScreen(onGrant: () -> Unit) {
+private fun PermissionScreen(
+    askingFailed: Boolean,
+    onGrant: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
+            // Without scrolling, small screens and landscape would hide the button.
+            .verticalScroll(rememberScrollState())
             .padding(28.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -938,17 +973,31 @@ private fun PermissionScreen(onGrant: () -> Unit) {
         }
 
         Spacer(Modifier.height(24.dp))
+        if (askingFailed) {
+            Text(
+                "Camera access is off for SmartForm. In settings, open Permissions, then Camera, and choose Allow.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         Button(
-            onClick = onGrant,
+            onClick = if (askingFailed) onOpenSettings else onGrant,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(18.dp)
         ) {
-            Icon(Icons.Default.CameraAlt, contentDescription = null)
+            Icon(
+                if (askingFailed) Icons.Default.Settings else Icons.Default.CameraAlt,
+                contentDescription = null
+            )
             Spacer(Modifier.width(10.dp))
-            Text("Grant Camera Access")
+            Text(if (askingFailed) "Open settings" else "Grant Camera Access")
         }
+        // Closing Android's question without answering looks the same, so asking stays possible.
+        if (askingFailed) TextButton(onClick = onGrant) { Text("Ask again") }
         Spacer(Modifier.height(12.dp))
         Text(
             "Everything runs on-device. No video leaves your phone.",
