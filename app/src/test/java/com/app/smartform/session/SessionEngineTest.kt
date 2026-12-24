@@ -212,6 +212,24 @@ class SessionEngineTest {
     }
 
     @Test
+    fun aRejectedDeepRep_doesNotHideAShallowOne() {
+        // Reps alternate between deep with bad form, and shallow with good form.
+        val workout = SimulatedWorkout(SQUAT).play(1.0) { _, _ -> flatFigure() }
+        repeat(6) { i ->
+            val bad = i % 2 == 0
+            workout.play(3.0) { t, _ ->
+                flatFigure(
+                    knee = angleAt(repCurve(t / 3.0), 175.0, if (bad) 70.0 else 128.0),
+                    shoulderDropPx = if (bad) 40f else 0f
+                )
+            }
+        }
+        workout.play(1.0) { _, _ -> flatFigure() }
+        assertEquals(3, workout.stats.reps)
+        assertEquals(3, workout.stats.shallow)
+    }
+
+    @Test
     fun jitteryLandmarks_neverLoseReps() {
         for (seed in 1L..10L) {
             val camera = SimCamera(noisePx = 2.0, seed = seed)
@@ -386,34 +404,72 @@ class SessionEngineTest {
 
     // ---- 1.7 Alternating curls -------------------------------------------------------------
 
-    @Test
-    fun twoArmCurls_countOncePerRep() {
-        val workout = SimulatedWorkout(CURL).reps(10) { d, _ -> curlTo(45.0, d) }
-        assertEquals(10, workout.stats.reps)
-    }
+    private fun arms(left: Double, right: Double) = flatFigure(leftElbow = left, rightElbow = right)
 
     /** Twenty alternating curls of 2.5s each, with a new one starting every [spacing] seconds. */
-    private fun alternatingCurls(spacing: Double): SessionStats {
-        fun elbow(time: Double, armOffset: Double): Double {
+    private fun alternatingCurls(spacing: Double, leftTo: Double = 45.0, rightTo: Double = 45.0): SessionStats {
+        fun elbow(time: Double, armOffset: Double, deepest: Double): Double {
             val t = time - 1.0 - armOffset
             val cycle = 2 * spacing
             val active = t >= 0 && t < 10 * cycle
-            return angleAt(if (active) repCurve((t % cycle) / 2.5) else 0.0, 170.0, 45.0)
+            return angleAt(if (active) repCurve((t % cycle) / 2.5) else 0.0, 170.0, deepest)
         }
         return SimulatedWorkout(CURL).play(1 + 20 * spacing + 3) { t, _ ->
-            flatFigure(leftElbow = elbow(t, 0.0), rightElbow = elbow(t, spacing))
+            arms(elbow(t, 0.0, leftTo), elbow(t, spacing, rightTo))
         }.stats
     }
 
     @Test
-    fun alternatingCurls_withSomeOverlap_areAllCounted() {
-        assertEquals(20, alternatingCurls(spacing = 2.5).reps)
-        assertEquals(20, alternatingCurls(spacing = 1.875).reps)
+    fun alternatingCurls_areAllCounted() {
+        // At 1.25s one arm goes up exactly as the other comes down.
+        for (spacing in listOf(1.25, 1.5, 1.875, 2.5, 4.0)) {
+            assertEquals("one curl every ${spacing}s", 20, alternatingCurls(spacing).reps)
+        }
     }
 
     @Test
-    fun alternatingCurls_withoutAPause_areAllCounted() = knownBug("1.7", "expected:<20> but was:<1>") {
-        // One arm goes up exactly as the other comes down.
-        assertEquals(20, alternatingCurls(spacing = 1.25).reps)
+    fun alternatingCurls_scoreEachArmOnItsOwnDepth() {
+        val stats = alternatingCurls(spacing = 1.25, leftTo = 90.0, rightTo = 45.0)
+        assertEquals(20, stats.reps)
+        assertEquals(10, stats.shallow)
+    }
+
+    @Test
+    fun twoArmCurls_countOnce_evenIfOneArmLags() {
+        for (seconds in listOf(1.2, 2.0, 3.0)) for (lag in listOf(0.0, 0.05, 0.1, 0.2)) {
+            val workout = SimulatedWorkout(CURL).play(1 + 10 * seconds + 2) { t, _ ->
+                fun elbow(delay: Double): Double {
+                    val since = t - 1.0 - delay * seconds
+                    val active = since >= 0 && since < 10 * seconds
+                    return angleAt(if (active) repCurve((since % seconds) / seconds) else 0.0, 170.0, 45.0)
+                }
+                arms(elbow(0.0), elbow(lag))
+            }
+            assertEquals("${seconds}s curls, one arm ${(lag * 100).toInt()}% behind", 10, workout.stats.reps)
+        }
+    }
+
+    @Test
+    fun oneArmCurls_areCounted_whateverTheOtherArmDoes() {
+        // Hanging straight, resting on the hip, or bent and holding something.
+        for (other in listOf(170.0, 110.0, 80.0)) {
+            val left = SimulatedWorkout(CURL).reps(10) { d, _ -> arms(angleAt(d, 170.0, 45.0), other) }
+            val right = SimulatedWorkout(CURL).reps(10) { d, _ -> arms(other, angleAt(d, 170.0, 45.0)) }
+            assertEquals("left arm, other at $other", 10, left.stats.reps)
+            assertEquals("right arm, other at $other", 10, right.stats.reps)
+        }
+    }
+
+    @Test
+    fun jitteryTwoArmCurls_countOnce() {
+        for (seed in 1L..10L) for (fps in listOf(10, 30)) {
+            val random = Random(seed)
+            fun jitter() = random.nextGaussian() * 5
+            val workout = SimulatedWorkout(CURL, fps).reps(10, repSeconds = 2.0) { d, _ ->
+                val angle = angleAt(d, 165.0, 45.0)
+                arms(angle + jitter(), angle + jitter())
+            }
+            assertEquals("seed $seed, $fps fps", 10, workout.stats.reps)
+        }
     }
 }

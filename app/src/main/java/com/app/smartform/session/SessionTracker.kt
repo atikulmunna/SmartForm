@@ -7,19 +7,14 @@ import com.app.smartform.reps.RepThresholds
 
 /**
  * Pure, Android-free accumulator for per-session rep quality. Owns everything the
- * summary needs (verdict tallies, running score, recent timeline) so the logic can
- * be unit-tested on the host JVM without a ViewModel, clock, or DataStore.
- *
- * The caller feeds it the measured min-angle per frame ([trackAngle]) and the rep
- * count after each [com.app.smartform.reps.RepCounter] update ([onRep]); tempo is
- * supplied by the caller so this class stays clock-independent.
+ * summary needs (rep count, verdict tallies, running score, recent timeline) so the logic
+ * can be unit-tested on the host JVM without a ViewModel, clock, or DataStore.
  */
 class SessionTracker {
 
-    private var prevReps = 0
-    private var repAngleMin: Double? = null
     private var scoreSum = 0
 
+    var reps = 0; private set
     var good = 0; private set
     var shallow = 0; private set
     var fast = 0; private set
@@ -28,9 +23,10 @@ class SessionTracker {
     private val _timeline = ArrayList<RepQuality>()
     val timeline: List<RepQuality> get() = _timeline
 
+    val avgScore: Int get() = if (reps == 0) 0 else scoreSum / reps
+
     fun reset() {
-        prevReps = 0
-        repAngleMin = null
+        reps = 0
         scoreSum = 0
         good = 0
         shallow = 0
@@ -39,35 +35,10 @@ class SessionTracker {
         _timeline.clear()
     }
 
-    /** Track the deepest point of the in-progress rep. No-op unless counting is live. */
-    fun trackAngle(running: Boolean, angle: Double?) {
-        if (!running) return
-        val a = angle ?: return
-        repAngleMin = repAngleMin?.let { minOf(it, a) } ?: a
-    }
-
-    /** Forget the in-progress rep, so one that didn't count can't affect the next one's depth. */
-    fun discardRep() {
-        repAngleMin = null
-    }
-
-    /**
-     * Reconcile with the latest [reps] count. When it has advanced, scores the
-     * completed rep (using the accumulated depth + supplied [tempoMs]) and folds it
-     * into the session tallies. Returns true iff a new rep was recorded.
-     */
-    fun onRep(
-        mode: ExerciseMode,
-        reps: Int,
-        thresholds: RepThresholds,
-        tempoMs: Long
-    ): Boolean {
-        if (reps <= prevReps) {
-            prevReps = reps
-            return false
-        }
-
-        val q = RepQualityEvaluator.evaluate(mode, repAngleMin, thresholds, tempoMs)
+    /** Scores a counted rep and adds it to the session. */
+    fun addRep(mode: ExerciseMode, minAngle: Double, thresholds: RepThresholds, tempoMs: Long) {
+        val q = RepQualityEvaluator.evaluate(mode, minAngle, thresholds, tempoMs)
+        reps += 1
         lastQuality = q
         scoreSum += q.score
         when (q.verdict) {
@@ -82,17 +53,11 @@ class SessionTracker {
 
         _timeline.add(q)
         if (_timeline.size > 60) _timeline.removeAt(0)
-
-        repAngleMin = null
-        prevReps = reps
-        return true
     }
 
-    fun avgScore(reps: Int): Int = if (reps == 0) 0 else scoreSum / reps
-
-    fun snapshot(reps: Int): SessionStats = SessionStats(
+    fun snapshot(): SessionStats = SessionStats(
         reps = reps,
-        avgScore = avgScore(reps),
+        avgScore = avgScore,
         good = good,
         shallow = shallow,
         fast = fast,

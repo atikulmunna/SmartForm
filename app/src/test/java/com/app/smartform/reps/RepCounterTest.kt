@@ -20,7 +20,7 @@ class RepCounterTest {
     ): RepResult {
         var last = RepResult(0, "IDLE")
         repeat(frames) {
-            last = rc.updateWithAngle(ExerciseMode.SQUAT, angle, running, squat)
+            last = rc.updateWithAngles(ExerciseMode.SQUAT, listOf(angle), running, squat)
             clock.t += stepMs
         }
         return last

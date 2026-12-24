@@ -64,6 +64,7 @@ Bicep curls, squats, and push-ups — each with its own rep thresholds and indep
 
 ### Form-gated rep counting
 - Tracks rep phases and counts completed reps in real time
+- Curls follow each arm on its own: alternating arms count separately, both together count once
 - **Posture gating is phase-independent** — it checks stability/visibility that holds across a rep (body in frame, level, torso not swinging), so counting is never paused mid-rep by the movement itself
 - Form is judged over the whole rep, so a brief tracking glitch never costs one
 - Reps done with bad form most of the way aren't counted

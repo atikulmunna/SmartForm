@@ -38,7 +38,6 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
     private val repCounter = RepCounter(now)
     private val tracker = SessionTracker()
     private val steadyPosture = SteadyPosture()
-    private var reps = 0
 
     val lastQuality: RepQuality? get() = tracker.lastQuality
 
@@ -53,19 +52,14 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
         val framePosture = PostureEvaluator.evaluate(frame, mode)
 
         val rep = repCounter.update(mode, frame, running, profile, formOk = framePosture.isGood)
-        reps = rep.reps
-
-        tracker.trackAngle(running, rep.angle)
-
-        val counted = tracker.onRep(mode, rep.reps, thresholds, rep.repMs)
-        if (rep.repFinished && !counted) tracker.discardRep()
+        for (r in rep.counted) tracker.addRep(mode, r.minAngle, thresholds, r.durationMs)
 
         val posture = steadyPosture.update(framePosture, nowMs)
         return EngineFrame(rep, posture, posture.isGood, running && posture.isGood, thresholds)
     }
 
     /** Session totals so far. */
-    fun stats(): SessionStats = tracker.snapshot(reps)
+    fun stats(): SessionStats = tracker.snapshot()
 
     /** The joint angle that drives counting for [mode], or null if it isn't visible. */
     fun primaryAngle(mode: ExerciseMode, frame: PoseFrame?): Double? =
@@ -75,6 +69,5 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
         repCounter.reset()
         tracker.reset()
         steadyPosture.reset()
-        reps = 0
     }
 }

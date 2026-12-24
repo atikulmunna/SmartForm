@@ -64,9 +64,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Done when: 1.2s and 2s reps count 10/10 at 30, 15, 10 and 8 fps, and depth stays within 5
   points.
 
-- [ ] **1.7 Alternating curls are missed**
-  `RepCounter.currentPrimaryAngle` merges both arms into one angle. Track each arm separately.
-  1.4 fixed slightly overlapping curls. Still broken: one arm rising as the other lowers.
+- [x] **1.7 Alternating curls are missed**
+  Each arm is now followed on its own. Arms that start a curl together count once.
+  Curls also count with the other hand on the hip or holding something.
   Done when: 20 non-stop alternating curls count as 20, and two-arm curls aren't doubled.
 
 - [ ] **1.8 Calibration can save unusable thresholds**
