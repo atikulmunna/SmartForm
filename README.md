@@ -122,7 +122,8 @@ app/src/main/java/com/app/smartform/
 │   ├── CalibrationModels.kt
 │   └── CalibrationStore.kt
 ├── camera/
-│   └── CameraPreview.kt
+│   ├── CameraPreview.kt
+│   └── CameraStarter.kt
 ├── gesture/
 │   ├── GestureDetector.kt
 │   └── GestureHold.kt
@@ -238,7 +239,7 @@ The MediaPipe hand-landmark asset lives at `app/src/main/assets/hand_landmarker.
 
 ## Troubleshooting
 
-- **Camera preview doesn't start** — confirm camera permission, test on a physical device
+- **Camera preview doesn't start** — follow the message in the app, and confirm camera permission. If only gestures are missing, the phone can't run all the camera streams at once; the on-screen buttons still work
 - **Gestures not recognized** — keep the hand in frame, improve lighting, hold the gesture steadily; on-screen buttons always work as a fallback
 - **Reps not counting** — check the form banner, make sure the selected mode matches the movement, or run calibration
 - **Calibration feels off** — reset to defaults and recapture clean top/bottom poses

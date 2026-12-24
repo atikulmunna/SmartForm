@@ -69,6 +69,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,8 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.app.smartform.calibration.CalibrationState
 import com.app.smartform.camera.CameraPreview
+import com.app.smartform.camera.CameraProblem
+import com.app.smartform.camera.CameraStatus
 import com.app.smartform.gesture.Gesture
 import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.gesture.GestureHold
@@ -186,7 +189,9 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     BackHandler(enabled = ui.isRunning || ui.reps > 0) { activity.moveTaskToBack(true) }
 
     var showDebug by remember { mutableStateOf(false) }
-    var gesturesAvailable by remember { mutableStateOf(true) }
+    var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
+    var cameraAttempt by remember { mutableIntStateOf(0) }
+    val cameraProblem = (cameraStatus as? CameraStatus.Failed)?.problem
 
     // Gesture loop: detect -> hold -> ViewModel
     LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn) {
@@ -267,9 +272,10 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                 CameraPreview(
                     modifier = Modifier.fillMaxSize(),
                     active = summary == null,
+                    attempt = cameraAttempt,
                     onPoseFrame = { vm.submitPoseFrame(it) },
                     onHandFrame = { vm.submitHandFrame(it) },
-                    onGesturesAvailable = { gesturesAvailable = it }
+                    onStatus = { cameraStatus = it }
                 )
                 SkeletonOverlay(modifier = Modifier.fillMaxSize(), frame = ui.poseFrame)
                 HandOverlay(modifier = Modifier.fillMaxSize(), frame = freshHandFrame)
@@ -302,12 +308,12 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     .padding(top = 28.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                AnimatedVisibility(visible = !gesturesAvailable) {
+                AnimatedVisibility(visible = cameraStatus == CameraStatus.Running(withHands = false)) {
                     WarningBanner(text = "Gesture control unavailable — use the on-screen buttons below.")
                 }
 
                 // Push-ups track poorly from the front; guide side placement before starting.
-                AnimatedVisibility(visible = ui.mode == ExerciseMode.PUSHUP && !ui.isRunning) {
+                AnimatedVisibility(visible = ui.mode == ExerciseMode.PUSHUP && !ui.isRunning && cameraProblem == null) {
                     CoachHintBanner(
                         text = "Push-ups track best from the side. Prop your phone to your left or right so your whole body is in frame, then pinch to start."
                     )
@@ -317,11 +323,15 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     WarningBanner(text = "You're going too fast — slow down for controlled reps.")
                 }
 
-                FormBanner(
-                    status = ui.posture.status,
-                    details = ui.posture.details,
-                    isOk = ui.formOk
-                )
+                if (cameraProblem != null) {
+                    CameraProblemCard(cameraProblem, onRetry = { cameraAttempt++ })
+                } else {
+                    FormBanner(
+                        status = ui.posture.status,
+                        details = ui.posture.details,
+                        isOk = ui.formOk
+                    )
+                }
 
                 HudStatsCard(
                     modeName = ui.modeName,
@@ -352,6 +362,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
 
                 ControlsRow(
                     isRunning = ui.isRunning,
+                    canStart = cameraProblem == null,
                     onToggle = { vm.toggleRunning() },
                     onEnd = { vm.endSession() }
                 )
@@ -457,6 +468,36 @@ private fun KeepScreenOn(on: Boolean) {
     DisposableEffect(view, on) {
         view.keepScreenOn = on
         onDispose { view.keepScreenOn = false }
+    }
+}
+
+@Composable
+private fun CameraProblemCard(problem: CameraProblem, onRetry: () -> Unit) {
+    val (title, message) = when (problem) {
+        CameraProblem.NO_FRONT_CAMERA ->
+            "No front camera found" to "SmartForm needs a front camera to see your form."
+        CameraProblem.IN_USE ->
+            "The camera is busy" to "Another app is using it. Close that app, then try again."
+        CameraProblem.TURNED_OFF ->
+            "The camera is turned off" to "Your phone's settings are blocking it. Allow it there, then try again."
+        CameraProblem.DO_NOT_DISTURB ->
+            "Do Not Disturb is blocking the camera" to "Turn it off, then try again."
+        CameraProblem.OTHER ->
+            "The camera didn't start" to "Try again. If that doesn't help, restart your phone."
+    }
+    val ink = MaterialTheme.colorScheme.onErrorContainer
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
+            Spacer(Modifier.height(4.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = ink)
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onRetry, shape = RoundedCornerShape(14.dp)) { Text("Try again") }
+        }
     }
 }
 
@@ -683,6 +724,7 @@ private fun ModeSelector(
 @Composable
 private fun ControlsRow(
     isRunning: Boolean,
+    canStart: Boolean,
     onToggle: () -> Unit,
     onEnd: () -> Unit
 ) {
@@ -693,6 +735,7 @@ private fun ControlsRow(
     ) {
         Button(
             onClick = onToggle,
+            enabled = isRunning || canStart,
             modifier = Modifier
                 .weight(1f)
                 .height(52.dp),

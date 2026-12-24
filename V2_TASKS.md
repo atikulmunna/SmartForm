@@ -94,8 +94,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Once camera access is permanently denied, asking does nothing, so the screen now offers settings.
   Done when: that case shows an "Open settings" button that works.
 
-- [ ] **1.13 Camera failure shows a blank screen**
-  `CameraPreview.kt:108-122` only logs the error.
+- [x] **1.13 Camera failure shows a blank screen**
+  Also covers phones that accept all the camera streams and fail a moment later, and a camera
+  taken by another app, which recovers by itself.
   Done when: a failed start retries without the hand stream, then shows a clear message.
 
 - [ ] **1.14 Calibration out of the Debug panel**
