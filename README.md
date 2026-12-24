@@ -93,6 +93,7 @@ A scrollable dashboard rendered with hand-drawn Compose-Canvas charts:
 SmartForm uses a state-driven Compose UI backed by a `ViewModel`:
 
 - **`SessionViewModel`** owns all in-session state (rep counting, posture, quality/session tallies, calibration) and exposes an immutable `SessionUiState`. It survives configuration changes and persists the selected mode via `SavedStateHandle`. Camera frames are fed in by plain method calls; hand frames land in a thread-safe `StateFlow` (they arrive on a background analyzer thread).
+- **`SessionEngine`** runs the full per-frame pipeline (posture check, rep counting, scoring) with no UI or storage code, so the pieces are tested working together.
 - **`SessionTracker`** is a pure, Android-free accumulator for per-session rep quality — unit-tested on the host JVM.
 - **`RepCounter`** is a hysteresis + confirm-frame + EMA state machine with an injectable clock, so its transitions are deterministically testable.
 - **`PoseMath`** holds the shared joint-angle geometry used by rep counting and posture evaluation.
@@ -138,6 +139,7 @@ app/src/main/java/com/app/smartform/
 │   ├── RepQuality.kt
 │   └── RepThresholds.kt
 ├── session/
+│   ├── SessionEngine.kt
 │   ├── SessionStats.kt
 │   ├── SessionTracker.kt
 │   └── SessionViewModel.kt
@@ -156,6 +158,7 @@ Domain logic is covered by host-JVM unit tests:
 ./gradlew :app:testDebugUnitTest
 ```
 
+- `SessionEngineTest` — the whole pipeline, fed by simulated bodies seen from the front, side, and a tilted phone. Bugs that aren't fixed yet are marked `knownBug`
 - `RepCounterTest` — down/up transitions, hysteresis, form-gating, reset, arm selection
 - `RepQualityEvaluatorTest` — depth %, verdicts, tempo thresholds, curl (inverted-threshold) depth
 - `SessionTrackerTest` — verdict tallies, average score, timeline cap, snapshot

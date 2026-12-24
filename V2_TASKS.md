@@ -23,11 +23,12 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 ### Engine correctness
 
-- [ ] **1.1 End-to-end engine test harness**
-  The counter and scorer are only tested separately, which hid most of the bugs below.
-  Move the per-frame wiring out of `SessionViewModel.submitPoseFrame` into a plain class,
-  then feed it simulated front, side and tilted bodies in unit tests.
-  Done when: tests reproduce 1.2 to 1.6 and fail for the right reason.
+- [x] **1.1 End-to-end engine test harness**
+  The counter and scorer were only tested separately, which hid most of the bugs below.
+  `SessionEngine` now holds the per-frame logic, and `SessionEngineTest` feeds it simulated
+  front, side and tilted bodies. Tests for unfixed bugs are wrapped in `knownBug("1.x", ...)`:
+  they pass while the bug exists and fail once it's fixed, so remove the wrapper with the fix.
+  Done when: tests reproduce 1.2 to 1.6 and fail for the right reason. (1.7 is covered too.)
 
 - [ ] **1.2 Form check rejects side views and tilted phones**
   `PostureEvaluator.kt:40-47` divides tilt by shoulder width, which is near zero from the side.
@@ -47,7 +48,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Done when: scores vary with real depth, and shallow reps are flagged instead of ignored.
 
 - [ ] **1.5 Tempo includes rest time**
-  `SessionViewModel.kt:119` measures the gap between reps. Measure the rep itself.
+  `SessionEngine.onFrame` measures the gap between reps. Measure the rep itself.
   Done when: a 0.9s squat is TOO FAST however long the rest, and pausing doesn't affect tempo.
 
 - [ ] **1.6 Counting depends on frame rate**

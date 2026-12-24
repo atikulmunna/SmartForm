@@ -79,6 +79,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    testOptions {
+        // Lets host-JVM tests build PoseFrame, which holds an android.graphics.Rect.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {

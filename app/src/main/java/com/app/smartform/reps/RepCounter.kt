@@ -64,7 +64,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
             )
         }
 
-        val thresholds = thresholdsFor(mode, profile)
+        val thresholds = profile.forMode(mode)
 
         val raw = currentPrimaryAngle(mode, frame)
             ?: return RepResult(
@@ -239,13 +239,6 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         }
         return s.ema
     }
-
-    private fun thresholdsFor(mode: ExerciseMode, profile: CalibrationProfile): RepThresholds =
-        when (mode) {
-            ExerciseMode.CURL -> profile.curl
-            ExerciseMode.SQUAT -> profile.squat
-            ExerciseMode.PUSHUP -> profile.pushup
-        }
 }
 
 /** Pick the more-flexed (smaller) of two elbow angles; tolerates a missing side. */

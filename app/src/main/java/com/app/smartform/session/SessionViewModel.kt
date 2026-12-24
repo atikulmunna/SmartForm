@@ -1,7 +1,6 @@
 package com.app.smartform.session
 
 import android.app.Application
-import android.os.SystemClock
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
@@ -12,11 +11,9 @@ import com.app.smartform.calibration.CalibrationStep
 import com.app.smartform.calibration.CalibrationStore
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.pose.PoseFrame
-import com.app.smartform.pose.PostureEvaluator
 import com.app.smartform.pose.PostureFeedback
 import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.RepCounter
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,12 +61,10 @@ class SessionViewModel(
 ) : AndroidViewModel(app) {
 
     private val store = CalibrationStore(app)
-    private val repCounter = RepCounter()
-    private val tracker = SessionTracker()
+    private val engine = SessionEngine()
 
     private var profile = CalibrationProfile()
     private var lastPoseFrame: PoseFrame? = null
-    private var lastRepAtMs = 0L
     private var running = false
 
     private var modeIndex = saved[KEY_MODE] ?: 0
@@ -106,40 +101,28 @@ class SessionViewModel(
         lastPoseFrame = frame
         val mode = currentMode()
 
-        val posture = PostureEvaluator.evaluate(frame, mode)
-        val formOk = posture.status == "Good form"
-        val effectiveRunning = running && formOk
-
-        val result = repCounter.update(mode, frame, effectiveRunning, profile)
-        val thresholds = thresholdsFor(mode)
-
-        tracker.trackAngle(effectiveRunning, result.angle)
-
-        val nowMs = SystemClock.uptimeMillis()
-        val tempo = if (lastRepAtMs == 0L) 0L else nowMs - lastRepAtMs
-        if (tracker.onRep(mode, result.reps, thresholds, tempo)) {
-            lastRepAtMs = nowMs
-        }
+        val out = engine.onFrame(frame, mode, running, profile)
+        val stats = engine.stats()
 
         _uiState.value = SessionUiState(
             mode = mode,
             modeName = modeName(mode),
             poseFrame = frame,
             isRunning = running,
-            reps = result.reps,
-            phase = result.phase,
-            angle = result.angle,
-            posture = posture,
-            formOk = formOk,
-            effectiveRunning = effectiveRunning,
-            thresholds = thresholds,
-            lastQuality = tracker.lastQuality,
-            avgScore = tracker.avgScore(result.reps),
-            sessionGood = tracker.good,
-            sessionShallow = tracker.shallow,
-            sessionFast = tracker.fast,
-            repTimeline = tracker.timeline.toList(),
-            repDebug = result.debug,
+            reps = out.rep.reps,
+            phase = out.rep.phase,
+            angle = out.rep.angle,
+            posture = out.posture,
+            formOk = out.formOk,
+            effectiveRunning = out.effectiveRunning,
+            thresholds = out.thresholds,
+            lastQuality = engine.lastQuality,
+            avgScore = stats.avgScore,
+            sessionGood = stats.good,
+            sessionShallow = stats.shallow,
+            sessionFast = stats.fast,
+            repTimeline = stats.repTimeline,
+            repDebug = out.rep.debug,
         )
     }
 
@@ -181,9 +164,7 @@ class SessionViewModel(
 
     /** Clears rep count + session tallies; leaves running state untouched. */
     fun resetSession() {
-        repCounter.reset()
-        tracker.reset()
-        lastRepAtMs = 0L
+        engine.reset()
         val mode = currentMode()
         _uiState.value = _uiState.value.copy(
             mode = mode,
@@ -204,7 +185,7 @@ class SessionViewModel(
 
     fun endSession(): SessionStats {
         setRunning(false)
-        return tracker.snapshot(_uiState.value.reps)
+        return engine.stats()
     }
 
     // ---- Calibration -----------------------------------------------------------
@@ -229,7 +210,7 @@ class SessionViewModel(
         val c = _calib.value
         if (!c.isActive) return
 
-        val a = repCounter.currentPrimaryAngle(currentMode(), lastPoseFrame)
+        val a = engine.primaryAngle(currentMode(), lastPoseFrame)
         if (a == null) {
             _calib.value = c.copy(message = "No angle detected (ensure joints visible).")
             return
@@ -305,11 +286,7 @@ class SessionViewModel(
         ExerciseMode.PUSHUP -> "Push-up"
     }
 
-    private fun thresholdsFor(mode: ExerciseMode): RepThresholds = when (mode) {
-        ExerciseMode.CURL -> profile.curl
-        ExerciseMode.SQUAT -> profile.squat
-        ExerciseMode.PUSHUP -> profile.pushup
-    }
+    private fun thresholdsFor(mode: ExerciseMode): RepThresholds = profile.forMode(mode)
 
     private companion object {
         const val KEY_MODE = "modeIndex"
