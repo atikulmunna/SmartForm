@@ -56,7 +56,7 @@ The experience is designed around a hands-free workout loop:
 - 21-point hand landmark detection using MediaPipe Tasks
 - Debounced, hold-based gestures to reduce accidental triggers
   - `Pinch-hold` — start / stop a session (or capture a calibration pose)
-  - `Open-palm-hold` — switch exercise mode while paused
+  - `Open-palm-hold` — switch exercise, until you have reps to lose
 - **On-screen controls** (Start/Pause, End, mode selector) fully mirror the gestures, so the app stays usable if hand tracking is unavailable
 
 ### Exercise modes
@@ -124,7 +124,8 @@ app/src/main/java/com/app/smartform/
 ├── camera/
 │   └── CameraPreview.kt
 ├── gesture/
-│   └── GestureDetector.kt
+│   ├── GestureDetector.kt
+│   └── GestureHold.kt
 ├── hand/
 │   ├── HandModels.kt
 │   ├── HandOverlay.kt

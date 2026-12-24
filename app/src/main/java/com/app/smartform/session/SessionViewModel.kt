@@ -48,6 +48,12 @@ data class SessionUiState(
     val repDebug: String = "",
 )
 
+/** Something the user tapped that would clear their reps, waiting for a yes or no. */
+sealed interface ClearRequest {
+    data class SwitchTo(val mode: ExerciseMode, val modeName: String) : ClearRequest
+    data object ResetCount : ClearRequest
+}
+
 /**
  * Owns all in-session state that used to live inside the `CameraScreen` composable:
  * rep counting, quality/session tallies, posture evaluation, and calibration.
@@ -78,6 +84,9 @@ class SessionViewModel(
 
     private val _calib = mutableStateOf(CalibrationState())
     val calib: State<CalibrationState> = _calib
+
+    private val _clearRequest = mutableStateOf<ClearRequest?>(null)
+    val clearRequest: State<ClearRequest?> = _clearRequest
 
     // Hand frames come from a background analyzer thread -> keep them off Compose state.
     private val _handFrame = MutableStateFlow<HandFrame?>(null)
@@ -149,22 +158,45 @@ class SessionViewModel(
 
     fun toggleRunning() = setRunning(!running)
 
-    fun cycleMode() {
-        modeIndex = (modeIndex + 1) % 3
-        saved[KEY_MODE] = modeIndex
-        resetSession()
+    /** Moves to the next exercise. Refuses if that would clear reps, and returns false. */
+    fun cycleMode(): Boolean {
+        if (hasReps) return false
+        switchTo((modeIndex + 1) % 3)
+        return true
     }
 
-    /** Select a specific mode from an on-screen control. No-op if already selected. */
+    /** Selects an exercise from an on-screen control, asking first if there are reps to lose. */
     fun selectMode(mode: ExerciseMode) {
-        val target = when (mode) {
-            ExerciseMode.CURL -> 0
-            ExerciseMode.SQUAT -> 1
-            ExerciseMode.PUSHUP -> 2
+        when {
+            mode == currentMode() -> return
+            hasReps -> _clearRequest.value = ClearRequest.SwitchTo(mode, modeName(mode))
+            else -> switchTo(indexOf(mode))
         }
-        if (target == modeIndex) return
-        modeIndex = target
-        saved[KEY_MODE] = modeIndex
+    }
+
+    /** Clears the count from an on-screen control, asking first if there are reps to lose. */
+    fun requestReset() {
+        if (hasReps) _clearRequest.value = ClearRequest.ResetCount else resetSession()
+    }
+
+    fun confirmClear() {
+        val request = _clearRequest.value ?: return
+        _clearRequest.value = null
+        when (request) {
+            is ClearRequest.SwitchTo -> switchTo(indexOf(request.mode))
+            ClearRequest.ResetCount -> resetSession()
+        }
+    }
+
+    fun cancelClear() {
+        _clearRequest.value = null
+    }
+
+    private val hasReps: Boolean get() = engine.stats().reps > 0
+
+    private fun switchTo(index: Int) {
+        modeIndex = index
+        saved[KEY_MODE] = index
         resetSession()
     }
 
@@ -272,6 +304,12 @@ class SessionViewModel(
         0 -> ExerciseMode.CURL
         1 -> ExerciseMode.SQUAT
         else -> ExerciseMode.PUSHUP
+    }
+
+    private fun indexOf(mode: ExerciseMode): Int = when (mode) {
+        ExerciseMode.CURL -> 0
+        ExerciseMode.SQUAT -> 1
+        ExerciseMode.PUSHUP -> 2
     }
 
     private fun modeName(mode: ExerciseMode): String = when (mode) {

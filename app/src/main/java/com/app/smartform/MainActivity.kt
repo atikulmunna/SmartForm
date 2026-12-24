@@ -1,9 +1,11 @@
 package com.app.smartform
 
 import android.Manifest
+import android.app.Activity
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -53,6 +56,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -79,6 +84,7 @@ import com.app.smartform.calibration.CalibrationState
 import com.app.smartform.camera.CameraPreview
 import com.app.smartform.gesture.Gesture
 import com.app.smartform.gesture.GestureDetector
+import com.app.smartform.gesture.GestureHold
 import com.app.smartform.hand.HandOverlay
 import com.app.smartform.pose.SkeletonOverlay
 import com.app.smartform.reps.ExerciseMode
@@ -87,6 +93,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
+import com.app.smartform.session.ClearRequest
 import com.app.smartform.session.SessionStats
 import com.app.smartform.session.SessionViewModel
 import com.app.smartform.ui.SessionSummaryScreen
@@ -128,19 +135,13 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     val calib by vm.calib
     val handFrame by vm.handFrame.collectAsState()
 
-    // ---- Gesture hold-state (transient UI only) ----
-    var gestureLabel by remember { mutableStateOf<String?>(null) }
-    var gestureShownAt by remember { mutableLongStateOf(0L) }
-    var pinchStartTime by remember { mutableLongStateOf(0L) }
-    var pinchActive by remember { mutableStateOf(false) }
-    var palmStartTime by remember { mutableLongStateOf(0L) }
-    var palmActive by remember { mutableStateOf(false) }
-    var lastToggleTime by remember { mutableLongStateOf(0L) }
+    val clearRequest by vm.clearRequest
 
-    // Tunables
-    val pinchHoldMs = 1000L
-    val palmHoldMs = 750L
-    val toggleCooldownMs = 1100L
+    // ---- Gestures (transient UI only) ----
+    val gestureHold = remember { GestureHold() }
+    var gestureLabel by remember { mutableStateOf<String?>(null) }
+    var gestureLabelUntil by remember { mutableLongStateOf(0L) }
+    val gesturesOn = clearRequest == null
     val handFreshMs = 250L
 
     // Shared between the camera backdrop and the glass HUD card that blurs it.
@@ -151,76 +152,51 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
 
     KeepScreenOn(ui.isRunning)
 
+    // Android 11 and older close the app on Back, which would lose the reps. Newer versions
+    // only put it in the background, so do the same everywhere.
+    val activity = LocalContext.current as Activity
+    BackHandler(enabled = ui.isRunning || ui.reps > 0) { activity.moveTaskToBack(true) }
+
     var showDebug by remember { mutableStateOf(false) }
     var summaryStats by remember { mutableStateOf<SessionStats?>(null) }
     var gesturesAvailable by remember { mutableStateOf(true) }
 
-    // Gesture loop: detect -> intent -> ViewModel
-    LaunchedEffect(freshHandFrame?.timestampMs) {
+    // Gesture loop: detect -> hold -> ViewModel
+    LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn) {
         val nowMs = SystemClock.uptimeMillis()
-        val g = GestureDetector.detect(
+        fun show(label: String, forMs: Long = 900L) {
+            gestureLabel = label
+            gestureLabelUntil = nowMs + forMs
+        }
+
+        val seen = GestureDetector.detect(
             freshHandFrame,
             minHandScore = 0.55f,
             minPalmAreaForOpenPalm = 0.016f
         )
+        val palmIgnored = ui.isRunning || calib.isActive
+        val ignored = !gesturesOn || (palmIgnored && seen == Gesture.OpenPalm)
 
-        fun cooldownOk(): Boolean = (nowMs - lastToggleTime) >= toggleCooldownMs
-
-        when (g) {
-            is Gesture.Pinch -> {
-                palmActive = false
-                palmStartTime = 0L
-                if (!cooldownOk()) return@LaunchedEffect
-
-                if (!pinchActive) {
-                    pinchActive = true
-                    pinchStartTime = nowMs
-                } else if (nowMs - pinchStartTime >= pinchHoldMs) {
-                    if (calib.isActive) {
-                        vm.captureCalibration()
-                        gestureLabel = "Pinch → Capture"
-                    } else {
-                        vm.toggleRunning()
-                        gestureLabel = "Pinch → ${if (vm.uiState.value.isRunning) "Start" else "Stop"}"
-                    }
-                    lastToggleTime = nowMs
-                    pinchActive = false
-                    gestureShownAt = nowMs
-                }
+        when (gestureHold.update(if (ignored) Gesture.None else seen, nowMs)) {
+            GestureHold.Action.PINCH -> if (calib.isActive) {
+                vm.captureCalibration()
+                show("Pinch → Capture")
+            } else {
+                vm.toggleRunning()
+                show("Pinch → ${if (vm.uiState.value.isRunning) "Start" else "Stop"}")
             }
 
-            is Gesture.OpenPalm -> {
-                pinchActive = false
-                pinchStartTime = 0L
-                if (ui.isRunning || calib.isActive) {
-                    palmActive = false
-                    palmStartTime = 0L
-                    return@LaunchedEffect
-                }
-                if (!cooldownOk()) return@LaunchedEffect
-
-                if (!palmActive) {
-                    palmActive = true
-                    palmStartTime = nowMs
-                } else if (nowMs - palmStartTime >= palmHoldMs) {
-                    vm.cycleMode()
-                    lastToggleTime = nowMs
-                    palmActive = false
-                    gestureLabel = "Palm → Switch mode"
-                    gestureShownAt = nowMs
-                }
+            GestureHold.Action.PALM -> if (vm.cycleMode()) {
+                show("Palm → Switch mode")
+            } else {
+                show("You have ${repCount(ui.reps)}. Tap an exercise to switch.", forMs = 2500L)
             }
 
-            is Gesture.None -> {
-                pinchActive = false
-                palmActive = false
-                pinchStartTime = 0L
-                palmStartTime = 0L
-            }
+            null -> Unit
         }
     }
 
-    val showGestureToast = gestureLabel != null && (SystemClock.uptimeMillis() - gestureShownAt) < 900
+    val showGestureToast = gestureLabel != null && SystemClock.uptimeMillis() < gestureLabelUntil
     val tooFastNow = ui.lastQuality?.verdict?.contains("TOO FAST") == true
 
     Scaffold(
@@ -329,7 +305,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                     lastQuality = ui.lastQuality,
                     scores = ui.repTimeline.map { it.score },
                     hazeState = hazeState,
-                    onReset = { vm.resetSession() }
+                    onReset = { vm.requestReset() }
                 )
 
                 // Only once there is something to show; an empty timeline is just a blank bar.
@@ -402,6 +378,15 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                 }
             }
 
+            clearRequest?.let { request ->
+                ClearRepsDialog(
+                    request = request,
+                    reps = ui.reps,
+                    onClear = { vm.confirmClear() },
+                    onKeep = { vm.cancelClear() }
+                )
+            }
+
             // Full-screen Summary (no nav)
             summaryStats?.let { stats ->
                 SessionSummaryScreen(
@@ -414,6 +399,32 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
             }
         }
     }
+}
+
+private fun repCount(reps: Int) = if (reps == 1) "1 rep" else "$reps reps"
+
+@Composable
+private fun ClearRepsDialog(
+    request: ClearRequest,
+    reps: Int,
+    onClear: () -> Unit,
+    onKeep: () -> Unit
+) {
+    val switchTo = (request as? ClearRequest.SwitchTo)?.modeName
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text("Clear ${repCount(reps)}?") },
+        text = {
+            Text(
+                if (switchTo != null) "Switching to $switchTo starts a new count."
+                else "Your count and scores will go back to zero."
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onClear) { Text(if (switchTo != null) "Clear and switch" else "Clear") }
+        },
+        dismissButton = { TextButton(onClick = onKeep) { Text("Keep reps") } }
+    )
 }
 
 /** Stops the screen from timing out: nobody touches the phone during a set. */
@@ -926,7 +937,7 @@ private fun PermissionScreen(onGrant: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 HowRow(Icons.Default.TouchApp, "Pinch & hold", "Start or stop a session")
-                HowRow(Icons.Default.PanTool, "Open palm & hold", "Switch exercise while paused")
+                HowRow(Icons.Default.PanTool, "Open palm & hold", "Switch exercise before your first rep")
                 HowRow(Icons.Default.CropFree, "Stay in frame", "Keep your whole body visible")
             }
         }

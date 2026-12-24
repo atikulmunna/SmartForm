@@ -80,8 +80,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [x] **1.9 Keep the screen on during a session**
   Done when: the screen stays on while running and times out normally otherwise.
 
-- [ ] **1.10 Stop losing workouts by accident**
-  Switching exercise, by palm or by chip, wipes the reps. Block or confirm it once reps exist.
+- [x] **1.10 Stop losing workouts by accident**
+  Once there are reps, an open palm no longer switches exercise, and the exercise chips and the
+  reset button ask first. Back puts the app in the background instead of closing it.
   Done when: no gesture can erase reps without confirmation.
 
 - [ ] **1.11 Summary screen fixes**
