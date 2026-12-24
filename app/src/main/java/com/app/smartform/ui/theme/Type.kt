@@ -1,34 +1,39 @@
 package com.app.smartform.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import com.app.smartform.R
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+/** Lexend, drawn to be easy to read. Licence: assets/licenses/lexend-OFL.txt */
+@OptIn(ExperimentalTextApi::class)
+val Lexend = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.lexend, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    }
 )
+
+val Typography = Typography().run {
+    fun TextStyle.lexend() = copy(fontFamily = Lexend)
+    copy(
+        displayLarge = displayLarge.lexend(),
+        displayMedium = displayMedium.lexend(),
+        displaySmall = displaySmall.lexend(),
+        headlineLarge = headlineLarge.lexend(),
+        headlineMedium = headlineMedium.lexend(),
+        headlineSmall = headlineSmall.lexend(),
+        titleLarge = titleLarge.lexend(),
+        titleMedium = titleMedium.lexend(),
+        titleSmall = titleSmall.lexend(),
+        bodyLarge = bodyLarge.lexend(),
+        bodyMedium = bodyMedium.lexend(),
+        bodySmall = bodySmall.lexend(),
+        labelLarge = labelLarge.lexend(),
+        labelMedium = labelMedium.lexend(),
+        labelSmall = labelSmall.lexend()
+    )
+}

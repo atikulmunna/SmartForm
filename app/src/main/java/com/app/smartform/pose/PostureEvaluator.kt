@@ -6,10 +6,15 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
+/** What is wrong with a pose, so the screen can say it briefly and mark the right body part. */
+enum class FormIssue { OUT_OF_VIEW, SHOULDERS_UNEVEN, HIPS_UNEVEN, SWINGING, NOT_IN_PUSHUP_POSITION, LEGS_NOT_STRETCHED }
+
 data class PostureFeedback(
     val status: String,
     val details: String,
-    val score: Int
+    val score: Int,
+    /** The first thing to fix, or null if there is nothing to fix or nothing known yet. */
+    val issue: FormIssue? = null
 ) {
     val isGood: Boolean get() = status == "Good form"
 
@@ -30,17 +35,17 @@ object PostureEvaluator {
 
         fun p(i: Int) = frame.points[i]?.takeIf { it.inFrameLikelihood >= minLik }
 
-        val ls = p(PoseLandmark.LEFT_SHOULDER) ?: return PostureFeedback("Detecting...", "Need shoulders", 0)
-        val rs = p(PoseLandmark.RIGHT_SHOULDER) ?: return PostureFeedback("Detecting...", "Need shoulders", 0)
-        val lh = p(PoseLandmark.LEFT_HIP) ?: return PostureFeedback("Detecting...", "Need hips", 0)
-        val rh = p(PoseLandmark.RIGHT_HIP) ?: return PostureFeedback("Detecting...", "Need hips", 0)
+        val ls = p(PoseLandmark.LEFT_SHOULDER) ?: return outOfView("Need shoulders")
+        val rs = p(PoseLandmark.RIGHT_SHOULDER) ?: return outOfView("Need shoulders")
+        val lh = p(PoseLandmark.LEFT_HIP) ?: return outOfView("Need hips")
+        val rh = p(PoseLandmark.RIGHT_HIP) ?: return outOfView("Need hips")
 
         val midShoulderX = (ls.x + rs.x) / 2f
         val midShoulderY = (ls.y + rs.y) / 2f
         val midHipX = (lh.x + rh.x) / 2f
         val midHipY = (lh.y + rh.y) / 2f
 
-        val issues = mutableListOf<String>()
+        val issues = mutableListOf<Pair<FormIssue, String>>()
         levelIssue(ls, rs, lh, rh)?.let { issues += it }
 
         // ---- Mode-specific “READY stance” gates ----
@@ -76,7 +81,7 @@ object PostureEvaluator {
                 // issues were already added above).
                 val rk = kneeAngle(true)
                 val lk = kneeAngle(false)
-                if (rk == null && lk == null) return PostureFeedback("Detecting...", "Need knees + ankles", 0)
+                if (rk == null && lk == null) return outOfView("Need knees + ankles")
 
                 val score = when {
                     issues.isEmpty() -> 95
@@ -87,19 +92,19 @@ object PostureEvaluator {
                 return if (issues.isEmpty()) {
                     PostureFeedback("Good form", "Squat — good posture ✅", score)
                 } else {
-                    PostureFeedback("Adjust form", issues.joinToString(" • "), score)
+                    adjust(issues, score)
                 }
             }
 
             ExerciseMode.CURL -> {
                 val re = elbowAngle(true)
                 val le = elbowAngle(false)
-                if (re == null && le == null) return PostureFeedback("Detecting...", "Need elbows + wrists", 0)
+                if (re == null && le == null) return outOfView("Need elbows + wrists")
 
                 // Phase-independent gate: do NOT require arms extended — the whole
                 // point of a curl is to flex, and gating on that pauses counting
                 // mid-rep. We only flag swinging the torso (a common way to cheat).
-                if (!torsoUpright()) issues += "Don't swing — keep torso still"
+                if (!torsoUpright()) issues += FormIssue.SWINGING to "Don't swing — keep torso still"
 
                 val score = when {
                     issues.isEmpty() -> 95
@@ -110,7 +115,7 @@ object PostureEvaluator {
                 return if (issues.isEmpty()) {
                     PostureFeedback("Good form", "Curl — good posture ✅", score)
                 } else {
-                    PostureFeedback("Adjust form", issues.joinToString(" • "), score)
+                    adjust(issues, score)
                 }
             }
 
@@ -119,7 +124,7 @@ object PostureEvaluator {
                 // require hips + shoulders (already have), plus at least one ankle
                 val ra = p(PoseLandmark.RIGHT_ANKLE)
                 val la = p(PoseLandmark.LEFT_ANKLE)
-                if (ra == null && la == null) return PostureFeedback("Detecting...", "Need ankles", 0)
+                if (ra == null && la == null) return outOfView("Need ankles")
 
                 val ankleX = listOfNotNull(ra?.x, la?.x).average().toFloat()
                 val ankleY = listOfNotNull(ra?.y, la?.y).average().toFloat()
@@ -133,8 +138,8 @@ object PostureEvaluator {
                 // squatting also tips the torso, but keeps the ankles below the shoulders.
                 val stretchedOut = abs(ankleX - midShoulderX) > abs(ankleY - midShoulderY)
 
-                if (!notVertical) issues += "Get into push-up position"
-                else if (!stretchedOut) issues += "Stretch your legs out behind you"
+                if (!notVertical) issues += FormIssue.NOT_IN_PUSHUP_POSITION to "Get into push-up position"
+                else if (!stretchedOut) issues += FormIssue.LEGS_NOT_STRETCHED to "Stretch your legs out behind you"
 
                 val score = when {
                     issues.isEmpty() -> 95
@@ -146,11 +151,17 @@ object PostureEvaluator {
                 return if (issues.isEmpty()) {
                     PostureFeedback("Good form", "Push-up ready ✅", score)
                 } else {
-                    PostureFeedback("Adjust form", issues.joinToString(" • "), score)
+                    adjust(issues, score)
                 }
             }
         }
     }
+
+    private fun outOfView(details: String) =
+        PostureFeedback("Detecting...", details, 0, FormIssue.OUT_OF_VIEW)
+
+    private fun adjust(issues: List<Pair<FormIssue, String>>, score: Int) =
+        PostureFeedback("Adjust form", issues.joinToString(" • ") { it.second }, score, issues.first().first)
 
     /**
      * Checks that the shoulders are level with the hips, or returns null if they are (or if
@@ -160,7 +171,7 @@ object PostureEvaluator {
      * tilts both lines equally and cancels out. From the side, left and right overlap and any
      * slope between them is just noise and perspective, so there is nothing to compare.
      */
-    private fun levelIssue(ls: PosePoint, rs: PosePoint, lh: PosePoint, rh: PosePoint): String? {
+    private fun levelIssue(ls: PosePoint, rs: PosePoint, lh: PosePoint, rh: PosePoint): Pair<FormIssue, String>? {
         val shoulderWidth = hypot(ls.x - rs.x, ls.y - rs.y)
         val torsoLength = hypot(
             (ls.x + rs.x) / 2f - (lh.x + rh.x) / 2f,
@@ -175,9 +186,9 @@ object PostureEvaluator {
 
         // Name whichever line is further from level.
         return if (abs(shoulderTilt) >= abs(hipTilt)) {
-            if (uneven > 0) "Right shoulder higher" else "Left shoulder higher"
+            FormIssue.SHOULDERS_UNEVEN to if (uneven > 0) "Right shoulder higher" else "Left shoulder higher"
         } else {
-            if (uneven > 0) "Left hip higher" else "Right hip higher"
+            FormIssue.HIPS_UNEVEN to if (uneven > 0) "Left hip higher" else "Right hip higher"
         }
     }
 

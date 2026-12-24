@@ -51,12 +51,6 @@ data class SessionUiState(
 /** A short message about something that just finished. */
 data class Notice(val text: String, val success: Boolean = false)
 
-/** Something the user tapped that would clear their reps, waiting for a yes or no. */
-sealed interface ClearRequest {
-    data class SwitchTo(val mode: ExerciseMode, val modeName: String) : ClearRequest
-    data object ResetCount : ClearRequest
-}
-
 /**
  * Owns all in-session state that used to live inside the `CameraScreen` composable:
  * rep counting, quality/session tallies, posture evaluation, and calibration.
@@ -93,8 +87,9 @@ class SessionViewModel(
     private val _notice = mutableStateOf<Notice?>(null)
     val notice: State<Notice?> = _notice
 
-    private val _clearRequest = mutableStateOf<ClearRequest?>(null)
-    val clearRequest: State<ClearRequest?> = _clearRequest
+    /** True while asking whether the reps should really be cleared. */
+    private val _confirmStartOver = mutableStateOf(false)
+    val confirmStartOver: State<Boolean> = _confirmStartOver
 
     /** The finished session, while its summary is open. Kept here so rotation doesn't lose it. */
     private val _summary = mutableStateOf<SessionStats?>(null)
@@ -175,31 +170,22 @@ class SessionViewModel(
         return true
     }
 
-    /** Selects an exercise from an on-screen control, asking first if there are reps to lose. */
+    /** Selects an exercise. The list is only on screen while there are no reps to lose. */
     fun selectMode(mode: ExerciseMode) {
-        when {
-            mode == currentMode() -> return
-            hasReps -> _clearRequest.value = ClearRequest.SwitchTo(mode, modeName(mode))
-            else -> switchTo(indexOf(mode))
-        }
+        if (mode != currentMode() && !hasReps) switchTo(indexOf(mode))
     }
 
-    /** Clears the count from an on-screen control, asking first if there are reps to lose. */
-    fun requestReset() {
-        if (hasReps) _clearRequest.value = ClearRequest.ResetCount else resetSession()
+    fun requestStartOver() {
+        _confirmStartOver.value = hasReps
     }
 
-    fun confirmClear() {
-        val request = _clearRequest.value ?: return
-        _clearRequest.value = null
-        when (request) {
-            is ClearRequest.SwitchTo -> switchTo(indexOf(request.mode))
-            ClearRequest.ResetCount -> resetSession()
-        }
+    fun startOver() {
+        _confirmStartOver.value = false
+        resetSession()
     }
 
-    fun cancelClear() {
-        _clearRequest.value = null
+    fun cancelStartOver() {
+        _confirmStartOver.value = false
     }
 
     private val hasReps: Boolean get() = engine.stats().reps > 0
@@ -235,7 +221,7 @@ class SessionViewModel(
     /** Stops the session and opens its summary. */
     fun endSession() {
         setRunning(false)
-        cancelClear()
+        cancelStartOver()
         _summary.value = engine.stats()
     }
 

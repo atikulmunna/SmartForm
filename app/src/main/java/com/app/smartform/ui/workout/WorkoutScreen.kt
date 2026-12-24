@@ -1,0 +1,369 @@
+package com.app.smartform.ui.workout
+
+import android.app.Activity
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.app.smartform.calibration.CalibrationStep
+import com.app.smartform.camera.CameraPreview
+import com.app.smartform.camera.CameraStatus
+import com.app.smartform.gesture.Gesture
+import com.app.smartform.gesture.GestureDetector
+import com.app.smartform.gesture.GestureHold
+import com.app.smartform.reps.CalibrationProfile
+import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.session.SessionUiState
+import com.app.smartform.session.SessionViewModel
+import com.app.smartform.ui.CalibrationControls
+import com.app.smartform.ui.CalibrationDialog
+import com.app.smartform.ui.CalibrationPrompt
+import com.app.smartform.ui.SessionSummaryScreen
+import com.app.smartform.ui.beep
+import com.app.smartform.ui.theme.Charcoal900
+import kotlinx.coroutines.delay
+
+/** What the screen is for right now. Decides which few things are on it. */
+private enum class Stage { READY, LIVE, PAUSED, CALIBRATING, NO_CAMERA }
+
+/** The camera, full screen, with as little as possible on top: you, one number, one short cue. */
+@Composable
+fun WorkoutScreen(vm: SessionViewModel = viewModel()) {
+    val ui by vm.uiState
+    val calib by vm.calib
+    val notice by vm.notice
+    val handFrame by vm.handFrame.collectAsState()
+    val confirmStartOver by vm.confirmStartOver
+    val summary by vm.summary
+
+    var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
+    var cameraAttempt by remember { mutableIntStateOf(0) }
+    val cameraProblem = (cameraStatus as? CameraStatus.Failed)?.problem
+    val withHands = cameraStatus != CameraStatus.Running(withHands = false)
+
+    var showOptions by rememberSaveable { mutableStateOf(false) }
+    var showCalibrate by rememberSaveable { mutableStateOf(false) }
+
+    val stage = when {
+        calib != null -> Stage.CALIBRATING
+        cameraProblem != null -> Stage.NO_CAMERA
+        ui.isRunning -> Stage.LIVE
+        ui.reps > 0 -> Stage.PAUSED
+        else -> Stage.READY
+    }
+
+    // ---- Gestures: detect -> hold -> ViewModel ----
+    val gestureHold = remember { GestureHold() }
+    var heldGesture by remember { mutableStateOf<Gesture>(Gesture.None) }
+    var holdProgress by remember { mutableFloatStateOf(0f) }
+    var palmRefused by remember { mutableStateOf(false) }
+    val gesturesOn = !confirmStartOver && summary == null && calib == null && !showCalibrate && !showOptions
+    val freshHandFrame = handFrame?.takeIf { SystemClock.uptimeMillis() - it.timestampMs < HAND_FRESH_MS }
+
+    LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn) {
+        val nowMs = SystemClock.uptimeMillis()
+        val seen = GestureDetector.detect(freshHandFrame, minHandScore = 0.55f, minPalmAreaForOpenPalm = 0.016f)
+        val ignored = !gesturesOn || (ui.isRunning && seen == Gesture.OpenPalm)
+        val gesture = if (ignored) Gesture.None else seen
+
+        when (gestureHold.update(gesture, nowMs)) {
+            GestureHold.Action.PINCH -> vm.toggleRunning()
+            GestureHold.Action.PALM -> palmRefused = !vm.cycleMode()
+            null -> Unit
+        }
+        heldGesture = gesture
+        holdProgress = gestureHold.progress(nowMs)
+    }
+
+    // ---- Messages ----
+    LaunchedEffect(palmRefused) {
+        if (!palmRefused) return@LaunchedEffect
+        delay(2500)
+        palmRefused = false
+    }
+    LaunchedEffect(notice) {
+        val shown = notice ?: return@LaunchedEffect
+        if (shown.success) beep(times = 2)
+        delay(3500)
+        vm.clearNotice()
+    }
+    val message = notice?.text ?: "Finish this set to switch exercise".takeIf { palmRefused && stage == Stage.PAUSED }
+
+    KeepScreenOn(ui.isRunning || calib != null)
+    LaunchedEffect(calib?.step) { if (calib?.step == CalibrationStep.BENT) beep(times = 1) }
+
+    // Android 11 and older close the app on Back, which would lose the reps. Newer versions
+    // only put it in the background, so do the same everywhere.
+    val activity = LocalContext.current as Activity
+    BackHandler(enabled = ui.isRunning || ui.reps > 0) { activity.moveTaskToBack(true) }
+    BackHandler(enabled = calib != null) { vm.cancelCalibration() }
+
+    Box(Modifier.fillMaxSize().background(Charcoal900)) {
+        CameraPreview(
+            modifier = Modifier.fillMaxSize(),
+            active = summary == null,
+            attempt = cameraAttempt,
+            onPoseFrame = { vm.submitPoseFrame(it) },
+            onHandFrame = { vm.submitHandFrame(it) },
+            onStatus = { cameraStatus = it }
+        )
+        BodyLinesOverlay(
+            frame = ui.poseFrame,
+            mode = ui.mode,
+            thresholds = ui.thresholds,
+            issue = ui.posture.issue,
+            reps = ui.reps,
+            visible = stage != Stage.PAUSED && stage != Stage.NO_CAMERA,
+            modifier = Modifier.fillMaxSize()
+        )
+        HoldRing(
+            frame = freshHandFrame,
+            gesture = heldGesture,
+            progress = holdProgress,
+            modifier = Modifier.fillMaxSize()
+        )
+        Shade(
+            dim = when (stage) {
+                Stage.PAUSED -> 0.4f
+                Stage.NO_CAMERA -> 0.94f // the last picture may still be showing
+                else -> 0f
+            },
+            controls = stage != Stage.LIVE
+        )
+
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+        ) {
+            val compact = maxHeight < 480.dp
+
+            Headline(
+                stage = stage,
+                ui = ui,
+                message = message,
+                withHands = withHands,
+                compact = compact,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(end = 64.dp)
+            )
+            calib?.let {
+                CalibrationPrompt(it, compact, Modifier.align(Alignment.TopStart).fillMaxWidth())
+            }
+            if (cameraProblem != null && stage == Stage.NO_CAMERA) {
+                CameraProblemMessage(
+                    problem = cameraProblem,
+                    onRetry = { cameraAttempt++ },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+
+            if (stage != Stage.CALIBRATING && (stage != Stage.NO_CAMERA || ui.isRunning)) {
+                AnimatedContent(
+                    targetState = ui.isRunning,
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
+                    label = "corner button",
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) { running ->
+                    if (running) {
+                        RoundButton(Icons.Rounded.Pause, "Pause", onClick = { vm.toggleRunning() })
+                    } else {
+                        RoundButton(Icons.Rounded.Tune, "Options", onClick = { showOptions = true })
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = stage == Stage.LIVE,
+                enter = fadeIn(tween(250)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .height(minOf(300.dp, maxHeight * 0.42f))
+            ) {
+                DepthBar(
+                    depth = ui.angle?.let { ui.thresholds.depthOf(it).toFloat() } ?: 0f,
+                    fillsUp = ui.mode == ExerciseMode.CURL
+                )
+            }
+
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = {
+                    val rise = spring<IntOffset>(
+                        dampingRatio = 0.75f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                    (fadeIn(tween(200)) + slideInVertically(rise) { it / 2 }) togetherWith
+                        (fadeOut(tween(120)) + slideOutVertically(tween(160)) { it / 2 })
+                },
+                contentAlignment = Alignment.BottomCenter,
+                label = "controls",
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) { shown ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    when (shown) {
+                        Stage.READY -> ReadyControls(ui.mode, compact, onSelect = vm::selectMode, onStart = vm::toggleRunning)
+                        Stage.PAUSED -> PausedControls(onFinish = vm::endSession, onResume = vm::toggleRunning)
+                        Stage.CALIBRATING -> CalibrationControls(onCancel = vm::cancelCalibration)
+                        Stage.LIVE, Stage.NO_CAMERA -> Unit
+                    }
+                }
+            }
+        }
+
+        if (showOptions) {
+            OptionsSheet(
+                ui = ui,
+                isCalibrated = ui.isCalibrated,
+                onCalibrate = {
+                    showOptions = false
+                    showCalibrate = true
+                },
+                onStartOver = {
+                    showOptions = false
+                    vm.requestStartOver()
+                },
+                onDismiss = { showOptions = false }
+            )
+        }
+        if (showCalibrate) {
+            CalibrationDialog(
+                modeName = ui.modeName,
+                isCalibrated = ui.isCalibrated,
+                onStart = {
+                    showCalibrate = false
+                    vm.startCalibration()
+                },
+                onReset = {
+                    showCalibrate = false
+                    vm.resetCalibration()
+                },
+                onDismiss = { showCalibrate = false }
+            )
+        }
+        if (confirmStartOver) {
+            StartOverDialog(reps = ui.reps, onClear = vm::startOver, onKeep = vm::cancelStartOver)
+        }
+
+        summary?.let { stats ->
+            BackHandler { vm.returnToSession() }
+            SessionSummaryScreen(stats = stats, onDone = { vm.finishSummary() })
+        }
+    }
+}
+
+private const val HAND_FRESH_MS = 250L
+
+private val SessionUiState.isCalibrated: Boolean
+    get() = thresholds != CalibrationProfile().forMode(mode)
+
+/** The top left corner: the rep count when there is one, and one line of text. */
+@Composable
+private fun Headline(
+    stage: Stage,
+    ui: SessionUiState,
+    message: String?,
+    withHands: Boolean,
+    compact: Boolean,
+    modifier: Modifier
+) {
+    if (stage == Stage.CALIBRATING) return
+    val live = stage == Stage.LIVE
+    val cue = when {
+        message != null -> Cue(message, CueTone.PLAIN)
+        live -> cueDuringSet(ui.posture, ui.justFinished, ui.mode)
+        stage == Stage.PAUSED -> Cue("Paused", CueTone.PLAIN)
+        stage == Stage.READY -> Cue(startHint(ui.posture, withHands), CueTone.PLAIN)
+        else -> null
+    }
+    Headline(
+        reps = ui.reps.takeIf { live || it > 0 },
+        counting = !live || ui.posture.issue == null,
+        cue = cue,
+        note = if (stage == Stage.READY && message == null) startNote(ui.mode, withHands) else null,
+        compact = compact,
+        modifier = modifier
+    )
+}
+
+/** Darkens the edges, so text stays readable when the room is bright. */
+@Composable
+private fun Shade(dim: Float, controls: Boolean) {
+    val dimmed by animateFloatAsState(dim, tween(300), label = "dim")
+    val bottom by animateFloatAsState(if (controls) 0.85f else 0f, tween(300), label = "bottom")
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            drawRect(Charcoal900, alpha = dimmed)
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Charcoal900.copy(alpha = 0.65f),
+                    0.2f to Charcoal900.copy(alpha = 0.55f),
+                    0.38f to Charcoal900.copy(alpha = 0f)
+                )
+            )
+            drawRect(
+                Brush.verticalGradient(
+                    0.62f to Charcoal900.copy(alpha = 0f),
+                    0.82f to Charcoal900.copy(alpha = 0.7f),
+                    1f to Charcoal900
+                ),
+                alpha = bottom
+            )
+        }
+    )
+}
+
+/** Stops the screen from timing out: nobody touches the phone during a set. */
+@Composable
+private fun KeepScreenOn(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
+    }
+}

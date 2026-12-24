@@ -49,4 +49,19 @@ class GestureHoldTest {
         assertEquals(listOf(Action.PINCH), show(Gesture.Pinch, 1_050))
         assertEquals(emptyList<Action>(), show(Gesture.OpenPalm, 1_000))
     }
+
+    @Test
+    fun progress_fillsWhileHeld_andEmptiesAfterwards() {
+        hold.update(Gesture.Pinch, 1_000)
+        assertEquals(0f, hold.progress(1_000), 0f)
+        hold.update(Gesture.Pinch, 1_500)
+        assertEquals(0.5f, hold.progress(1_500), 0.01f)
+        assertEquals(Action.PINCH, hold.update(Gesture.Pinch, 2_000))
+        assertEquals("done", 0f, hold.progress(2_000), 0f)
+
+        clockMs = 5_000
+        show(Gesture.OpenPalm, 400)
+        hold.update(Gesture.None, clockMs)
+        assertEquals("let go", 0f, hold.progress(clockMs), 0f)
+    }
 }

@@ -30,6 +30,13 @@ class GestureHold {
         return if (isPinch) Action.PINCH else Action.PALM
     }
 
+    /** How much of the hold is done, from 0 to 1, for the gesture given to the last [update]. */
+    fun progress(nowMs: Long): Float {
+        if (held == Gesture.None) return 0f
+        val neededMs = if (held == Gesture.Pinch) PINCH_HOLD_MS else PALM_HOLD_MS
+        return ((nowMs - heldSinceMs).toFloat() / neededMs).coerceIn(0f, 1f)
+    }
+
     private companion object {
         const val PINCH_HOLD_MS = 1000L
         const val PALM_HOLD_MS = 750L

@@ -4,27 +4,26 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.smartform.calibration.CalibrationHint
 import com.app.smartform.calibration.CalibrationProgress
 import com.app.smartform.calibration.CalibrationStep
 import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.ui.theme.NeonLime
+import com.app.smartform.ui.theme.QualityColors
+import com.app.smartform.ui.workout.BigNumber
+import com.app.smartform.ui.workout.OnCamera
+import com.app.smartform.ui.workout.PillButton
 import kotlinx.coroutines.delay
 
 /** Explains calibration, and starts or undoes it. */
@@ -58,54 +57,44 @@ fun CalibrationDialog(
     )
 }
 
-/** Shown in place of the workout stats. Large, because it is read from a few steps away. */
+/** Which pose to hold, and the countdown. Large, because it is read from a few steps away. */
 @Composable
-fun CalibrationCard(progress: CalibrationProgress, onCancel: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+fun CalibrationPrompt(progress: CalibrationProgress, compact: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            if (progress.step == CalibrationStep.STRAIGHT) "Pose 1 of 2" else "Pose 2 of 2",
+            style = OnCamera,
+            color = NeonLime,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            poseText(progress.mode, progress.step),
+            style = OnCamera,
+            fontSize = 30.sp,
+            lineHeight = 38.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(top = 4.dp).widthIn(max = 420.dp)
+        )
+        if (progress.secondsLeft > 0) {
+            BigNumber(progress.secondsLeft.toString(), compact, Modifier.padding(top = 20.dp), NeonLime)
+        } else {
             Text(
-                if (progress.step == CalibrationStep.STRAIGHT) "Pose 1 of 2" else "Pose 2 of 2",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                hintText(progress),
+                style = OnCamera,
+                color = QualityColors.Shallow,
+                fontSize = 28.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(top = 12.dp).widthIn(max = 420.dp)
             )
-            Text(
-                poseText(progress.mode, progress.step),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            if (progress.secondsLeft > 0) {
-                Text(
-                    progress.secondsLeft.toString(),
-                    fontSize = 96.sp,
-                    lineHeight = 104.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                Text(
-                    hintText(progress),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(vertical = 20.dp)
-                )
-            }
-            OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(18.dp)) { Text("Cancel") }
         }
     }
+}
+
+@Composable
+fun CalibrationControls(onCancel: () -> Unit) {
+    PillButton("Cancel", onCancel, primary = false)
 }
 
 private fun poseText(mode: ExerciseMode, step: CalibrationStep): String {
