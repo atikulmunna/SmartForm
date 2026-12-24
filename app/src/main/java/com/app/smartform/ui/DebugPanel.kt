@@ -88,7 +88,7 @@ fun DebugPanel(
             DebugRow("Mode", modeName)
             DebugRow("Reps", reps.toString())
             DebugRow("Phase", phase)
-            DebugRow("Angle", angle?.let { "${it.toInt()}°" } ?: "—")
+            DebugRow("Angle", angle?.let { "${it.toInt()}°" } ?: "none")
             DebugRow("Thresholds", "DOWN ${thresholds.downThresh.toInt()}° · UP ${thresholds.upThresh.toInt()}°")
         }
 
@@ -116,7 +116,7 @@ fun DebugPanel(
 
         DebugCard("Raw") {
             Text(
-                repDebug.ifBlank { "—" },
+                repDebug.ifBlank { "none" },
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

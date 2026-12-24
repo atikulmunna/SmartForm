@@ -72,7 +72,7 @@ fun PermissionScreen(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "On-device form coaching — real-time reps, posture checks, and rep-quality scoring from your camera.",
+            "Your workout coach. It counts your reps, checks your form and scores every rep, using only your camera.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

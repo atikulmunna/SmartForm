@@ -35,7 +35,7 @@ class HandProcessor(context: Context) {
 
         HandLandmarker.createFromOptions(context.applicationContext, options)
     } catch (t: Throwable) {
-        Log.e(TAG, "Failed to initialize HandLandmarker — gesture control disabled", t)
+        Log.e(TAG, "Failed to initialize HandLandmarker, gesture control disabled", t)
         null
     }
 

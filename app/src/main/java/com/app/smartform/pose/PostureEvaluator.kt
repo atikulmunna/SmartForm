@@ -90,7 +90,7 @@ object PostureEvaluator {
                 }
 
                 return if (issues.isEmpty()) {
-                    PostureFeedback("Good form", "Squat — good posture ✅", score)
+                    PostureFeedback("Good form", "Good squat posture", score)
                 } else {
                     adjust(issues, score)
                 }
@@ -104,7 +104,7 @@ object PostureEvaluator {
                 // Phase-independent gate: do NOT require arms extended — the whole
                 // point of a curl is to flex, and gating on that pauses counting
                 // mid-rep. We only flag swinging the torso (a common way to cheat).
-                if (!torsoUpright()) issues += FormIssue.SWINGING to "Don't swing — keep torso still"
+                if (!torsoUpright()) issues += FormIssue.SWINGING to "Keep your back still"
 
                 val score = when {
                     issues.isEmpty() -> 95
@@ -113,7 +113,7 @@ object PostureEvaluator {
                 }
 
                 return if (issues.isEmpty()) {
-                    PostureFeedback("Good form", "Curl — good posture ✅", score)
+                    PostureFeedback("Good form", "Good curl posture", score)
                 } else {
                     adjust(issues, score)
                 }
@@ -149,7 +149,7 @@ object PostureEvaluator {
                 }
 
                 return if (issues.isEmpty()) {
-                    PostureFeedback("Good form", "Push-up ready ✅", score)
+                    PostureFeedback("Good form", "Ready for push-ups", score)
                 } else {
                     adjust(issues, score)
                 }
