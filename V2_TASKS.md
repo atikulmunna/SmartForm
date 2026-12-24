@@ -114,14 +114,14 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 - [~] **1.16 Honest store listing**
   Text rewritten in `marketing/uptodown-description.txt`: says what ML Kit sends to Google, and
   what counts as a rep. The new screenshots are in `marketing/screenshots`.
+  Submitted to Uptodown on 2026-12-25, waiting for their approval.
   Done when: both are on Uptodown together with 1.1.0, in place of the old ones.
 
 - [~] **1.17 Ship 1.1.0**
-  Version, release notes and signed files are ready. On an emulator it installs over 1.0.2 and
-  keeps a saved calibration. Nothing is published yet.
-  Left: 1. Try it on a real phone. 2. Merge `release/1.1.0` into `master`. 3. Publish on GitHub with
-  `marketing/release-notes-1.1.0.md` and the three files. 4. Upload to Uptodown.
+  On GitHub since 2026-12-25, and submitted to Uptodown (arm64 file), waiting for their approval.
+  On an emulator it installs over 1.0.2 and keeps a saved calibration.
   Keep `app/build/outputs/mapping` for every release so crash reports stay readable.
+  Done when: it's live on Uptodown, and one real set of each exercise counts right on a phone.
 
 ---
 
