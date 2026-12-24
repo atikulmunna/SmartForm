@@ -132,11 +132,12 @@ class SimCamera(
     rollDeg: Double = 0.0,
     private val heightM: Double = 0.9,
     private val distanceM: Double = 2.4,
-    private val noisePx: Double = 0.0
+    private val noisePx: Double = 0.0,
+    seed: Long = 7
 ) {
     private val yaw = Math.toRadians(yawDeg)
     private val roll = Math.toRadians(rollDeg)
-    private val random = Random(7)
+    private val random = Random(seed)
     private val focalPx = 457.0
 
     fun view(joints: Map<Int, Vec>): PoseFrame = poseFrame(joints.mapValues { project(it.value) })

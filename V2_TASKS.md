@@ -38,9 +38,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Done when: side-on push-ups and squats count 10/10 in simulation, as does a front squat
   with the phone tilted 5° (all true now). Confirm with 10 real side-on push-ups.
 
-- [ ] **1.3 One bad frame loses a whole rep**
-  `RepCounter.kt:168` only counts if form is OK on the exact frame the rep finishes.
-  Judge form over the whole rep and smooth the form status over time.
+- [x] **1.3 One bad frame loses a whole rep**
+  Form is now judged over the whole rep: it counts if form was good for at least half of it,
+  not counting time at rest. The on-screen form message is steadied so it no longer flickers.
   Done when: brief form flickers never drop a rep; a mostly bad rep still isn't counted.
 
 - [ ] **1.4 Depth score is always 100%**
@@ -139,6 +139,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 - [ ] **2.7 Automated builds**
   Run unit tests and a release build on every push.
+  `gradlew` isn't marked executable in git, so fix that first.
 
 - [?] **2.8 Crash reporting**
   Decision: opt-in reporting service, or a local "share crash log" button that keeps the privacy promise.
@@ -149,6 +150,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
 - [ ] **3.1 Voice and sound coaching**: spoken counts, short cues (including hips sagging in push-ups), a tone per rep, mute setting
 - [ ] **3.2 Workout screen readable from 2 metres**: huge rep number, one cue, body kept visible
+  Exercise and Debug labels also need a backing: they're unreadable when the room is bright.
 - [ ] **3.3 Guided setup**: "step back", "phone is tilted", "turn sideways", then a 3-2-1 countdown
 - [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export
 - [ ] **3.5 Sets, rep targets and rest timer**

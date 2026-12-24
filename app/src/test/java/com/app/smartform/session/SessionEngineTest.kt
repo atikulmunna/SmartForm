@@ -18,6 +18,7 @@ import com.google.mlkit.vision.pose.PoseLandmark.RIGHT_HIP
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Random
 
 /** Posture check, rep counting, and scoring working together, as they do in the app. */
 class SessionEngineTest {
@@ -118,16 +119,76 @@ class SessionEngineTest {
 
     // ---- 1.3 Form flickers -----------------------------------------------------------------
 
+    /** Counts 10 squats while [badForm] decides, per frame, whether posture is bad. */
+    private fun squatsWithBadForm(badForm: (depth: Double, frame: Int) -> Boolean): SessionStats =
+        SimulatedWorkout(SQUAT, fps = 20).reps(10) { d, frame ->
+            flatFigure(knee = angleAt(d, 175.0, 80.0), shoulderDropPx = if (badForm(d, frame)) 40f else 0f)
+        }.stats
+
     @Test
-    fun oneBadFramePerRep_neverLosesReps() = knownBug("1.3", "expected:<10> but was:<0>") {
+    fun oneBadFramePerRep_neverLosesReps() {
         val framesPerRep = 60
         val fewest = (0 until framesPerRep).minOf { badFrame ->
-            SimulatedWorkout(SQUAT, fps = 20).reps(10) { d, frame ->
-                val drop = if (frame % framesPerRep == badFrame) 40f else 0f
-                flatFigure(knee = angleAt(d, 175.0, 80.0), shoulderDropPx = drop)
-            }.stats.reps
+            squatsWithBadForm { _, frame -> frame % framesPerRep == badFrame }.reps
         }
         assertEquals(10, fewest)
+    }
+
+    @Test
+    fun scatteredBadFrames_neverLoseReps() {
+        for (seed in 1L..20L) {
+            val random = Random(seed)
+            assertEquals("seed $seed", 10, squatsWithBadForm { _, _ -> random.nextDouble() < 0.3 }.reps)
+        }
+    }
+
+    @Test
+    fun badFormAtTheBottom_doesNotLowerDepth() {
+        // Form drops out around the deepest part of every rep, which must still be measured.
+        val stats = SimulatedWorkout(SQUAT, fps = 20).reps(10) { d, _ ->
+            flatFigure(knee = angleAt(d, 175.0, 100.0), shoulderDropPx = if (d > 0.75) 40f else 0f)
+        }.stats
+        assertEquals(10, stats.reps)
+        assertEquals(List(10) { 100 }, stats.repTimeline.map { it.depthPct })
+    }
+
+    @Test
+    fun mostlyBadReps_areNotCounted() {
+        assertEquals(0, squatsWithBadForm { depth, _ -> depth > 0.2 }.reps)
+        // Good form while resting must not make up for bad form during the rep.
+        val rested = SimulatedWorkout(SQUAT, fps = 20).reps(5, restSeconds = 10.0) { d, _ ->
+            flatFigure(knee = angleAt(d, 175.0, 80.0), shoulderDropPx = if (d > 0.1) 40f else 0f)
+        }
+        assertEquals(0, rested.stats.reps)
+    }
+
+    @Test
+    fun badFormWhileResting_doesNotCostTheNextRep() {
+        for (mode in listOf(SQUAT, CURL)) {
+            val workout = SimulatedWorkout(mode, fps = 20).reps(5, restSeconds = 5.0) { d, _ ->
+                val drop = if (d == 0.0) 40f else 0f
+                if (mode == SQUAT) flatFigure(knee = angleAt(d, 175.0, 80.0), shoulderDropPx = drop)
+                else angleAt(d, 170.0, 45.0).let { flatFigure(leftElbow = it, rightElbow = it, shoulderDropPx = drop) }
+            }
+            assertEquals("$mode", 5, workout.stats.reps)
+        }
+    }
+
+    @Test
+    fun badReps_areSkipped_betweenGoodOnes() {
+        val framesPerRep = 60
+        // The first second is rest, so rep n starts at frame 20 + 60n. Every other rep is bad.
+        val stats = squatsWithBadForm { depth, frame -> depth > 0.1 && ((frame - 20) / framesPerRep) % 2 == 0 }
+        assertEquals(5, stats.reps)
+    }
+
+    @Test
+    fun jitteryLandmarks_neverLoseReps() {
+        for (seed in 1L..10L) {
+            val camera = SimCamera(noisePx = 2.0, seed = seed)
+            val workout = SimulatedWorkout(SQUAT, fps = 20).reps(10) { d, _ -> camera.view(squatBody(d)) }
+            assertEquals("seed $seed", 10, workout.stats.reps)
+        }
     }
 
     // ---- 1.4 Depth score -------------------------------------------------------------------

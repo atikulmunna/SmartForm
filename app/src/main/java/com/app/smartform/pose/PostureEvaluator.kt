@@ -10,7 +10,9 @@ data class PostureFeedback(
     val status: String,
     val details: String,
     val score: Int
-)
+) {
+    val isGood: Boolean get() = status == "Good form"
+}
 
 object PostureEvaluator {
 

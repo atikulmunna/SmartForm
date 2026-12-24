@@ -25,7 +25,7 @@ class SessionTrackerTest {
     @Test
     fun deepControlledRep_countsAsGood() {
         val s = SessionTracker()
-        s.trackAngle(effectiveRunning = true, angle = 100.0) // full depth
+        s.trackAngle(running = true, angle = 100.0) // full depth
         val counted = s.onRep(ExerciseMode.SQUAT, reps = 1, thresholds = t, tempoMs = 3000L)
 
         assertTrue(counted)
@@ -63,12 +63,22 @@ class SessionTrackerTest {
     @Test
     fun angleIgnored_whenNotRunning() {
         val s = SessionTracker()
-        s.trackAngle(effectiveRunning = false, angle = 100.0) // ignored -> no depth
+        s.trackAngle(running = false, angle = 100.0) // ignored -> no depth
         s.onRep(ExerciseMode.SQUAT, 1, t, 3000L)
         assertEquals("NO DATA", s.lastQuality?.verdict)
         assertEquals(0, s.good)
         assertEquals(0, s.shallow)
         assertEquals(0, s.fast)
+    }
+
+    @Test
+    fun discardedRep_doesNotAffectTheNextOne() {
+        val s = SessionTracker()
+        s.trackAngle(true, 90.0) // deep, but rejected
+        s.discardRep()
+        s.trackAngle(true, 150.0) // (160-150)/60 = 16%
+        s.onRep(ExerciseMode.SQUAT, 1, t, 3000L)
+        assertEquals("SHALLOW", s.lastQuality?.verdict)
     }
 
     @Test

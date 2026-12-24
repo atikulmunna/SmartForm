@@ -11,7 +11,12 @@ import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepResult
 import com.app.smartform.reps.RepThresholds
 
-/** Everything one pose frame produced. */
+/**
+ * Everything one pose frame produced.
+ *
+ * [posture], [formOk], and [effectiveRunning] are steadied for display. Rep counting uses the
+ * unsteadied form of every frame instead.
+ */
 data class EngineFrame(
     val rep: RepResult,
     val posture: PostureFeedback,
@@ -32,6 +37,7 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
 
     private val repCounter = RepCounter(now)
     private val tracker = SessionTracker()
+    private val steadyPosture = SteadyPosture()
     private var lastRepAtMs = 0L
     private var reps = 0
 
@@ -43,23 +49,24 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
         running: Boolean,
         profile: CalibrationProfile
     ): EngineFrame {
-        val posture = PostureEvaluator.evaluate(frame, mode)
-        val formOk = posture.status == "Good form"
-        val effectiveRunning = running && formOk
+        val nowMs = now()
         val thresholds = profile.forMode(mode)
+        val framePosture = PostureEvaluator.evaluate(frame, mode)
 
-        val rep = repCounter.update(mode, frame, effectiveRunning, profile)
+        val rep = repCounter.update(mode, frame, running, profile, formOk = framePosture.isGood)
         reps = rep.reps
 
-        tracker.trackAngle(effectiveRunning, rep.angle)
+        tracker.trackAngle(running, rep.angle)
 
-        val nowMs = now()
         val tempo = if (lastRepAtMs == 0L) 0L else nowMs - lastRepAtMs
         if (tracker.onRep(mode, rep.reps, thresholds, tempo)) {
             lastRepAtMs = nowMs
+        } else if (rep.repFinished) {
+            tracker.discardRep()
         }
 
-        return EngineFrame(rep, posture, formOk, effectiveRunning, thresholds)
+        val posture = steadyPosture.update(framePosture, nowMs)
+        return EngineFrame(rep, posture, posture.isGood, running && posture.isGood, thresholds)
     }
 
     /** Session totals so far. */
@@ -72,6 +79,7 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
     fun reset() {
         repCounter.reset()
         tracker.reset()
+        steadyPosture.reset()
         lastRepAtMs = 0L
         reps = 0
     }

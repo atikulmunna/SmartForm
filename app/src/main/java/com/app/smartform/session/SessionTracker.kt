@@ -40,10 +40,15 @@ class SessionTracker {
     }
 
     /** Track the deepest point of the in-progress rep. No-op unless counting is live. */
-    fun trackAngle(effectiveRunning: Boolean, angle: Double?) {
-        if (!effectiveRunning) return
+    fun trackAngle(running: Boolean, angle: Double?) {
+        if (!running) return
         val a = angle ?: return
         repAngleMin = repAngleMin?.let { minOf(it, a) } ?: a
+    }
+
+    /** Forget the in-progress rep, so one that didn't count can't affect the next one's depth. */
+    fun discardRep() {
+        repAngleMin = null
     }
 
     /**

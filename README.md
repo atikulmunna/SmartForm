@@ -65,6 +65,7 @@ Bicep curls, squats, and push-ups — each with its own rep thresholds and indep
 ### Form-gated rep counting
 - Tracks rep phases and counts completed reps in real time
 - **Posture gating is phase-independent** — it checks stability/visibility that holds across a rep (body in frame, level, torso not swinging), so counting is never paused mid-rep by the movement itself
+- Form is judged over the whole rep, so a brief tracking glitch never costs one
 - Low-quality movement doesn't get credited as a valid rep
 
 ### Rep-quality feedback
@@ -142,7 +143,8 @@ app/src/main/java/com/app/smartform/
 │   ├── SessionEngine.kt
 │   ├── SessionStats.kt
 │   ├── SessionTracker.kt
-│   └── SessionViewModel.kt
+│   ├── SessionViewModel.kt
+│   └── SteadyPosture.kt
 ├── ui/
 │   ├── SessionSummaryScreen.kt
 │   ├── charts/Charts.kt

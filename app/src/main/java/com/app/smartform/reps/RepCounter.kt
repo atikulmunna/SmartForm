@@ -17,6 +17,8 @@ data class RepResult(
     val inDown: Boolean? = null,
     val streak: Int = 0,
     val canMove: Boolean? = null,
+    /** True on the frame a full movement ended, whether or not it was good enough to count. */
+    val repFinished: Boolean = false,
     val debug: String = ""
 )
 
@@ -33,8 +35,16 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         var ema: Double = 0.0,
         var emaInit: Boolean = false,
         var lastTransitionMs: Long = 0L,
-        var streak: Int = 0
-    )
+        var streak: Int = 0,
+        // Form over the current rep, from leaving the rest position until it finishes.
+        var repFrames: Int = 0,
+        var goodFormFrames: Int = 0
+    ) {
+        fun clearForm() {
+            repFrames = 0
+            goodFormFrames = 0
+        }
+    }
 
     private val states = mutableMapOf<ExerciseMode, State>()
 
@@ -45,12 +55,17 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
     /**
      * Frame-driven entry point. Extracts the primary joint angle from [frame] and
      * delegates to the pure [updateWithAngle] state machine.
+     *
+     * @param running whether the user has a session running.
+     * @param formOk  whether form looks good on this frame. A rep counts if form was good for
+     *                most of it, so a brief flicker never costs a rep.
      */
     fun update(
         mode: ExerciseMode,
         frame: PoseFrame?,
         running: Boolean,
-        profile: CalibrationProfile
+        profile: CalibrationProfile,
+        formOk: Boolean = true
     ): RepResult {
         val s = states.getOrPut(mode) { State() }
 
@@ -77,7 +92,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
                 upThresh = thresholds.upThresh
             )
 
-        return updateWithAngle(mode, raw, running, thresholds)
+        return updateWithAngle(mode, raw, running, thresholds, formOk)
     }
 
     /**
@@ -90,7 +105,8 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         mode: ExerciseMode,
         rawAngle: Double,
         running: Boolean,
-        thresholds: RepThresholds
+        thresholds: RepThresholds,
+        formOk: Boolean = true
     ): RepResult {
         val s = states.getOrPut(mode) { State() }
 
@@ -144,6 +160,22 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
             false
         }
 
+        // The rest position is the straight one: arm down, standing, or arms locked. Time spent
+        // there isn't part of a rep. Squats and push-ups also end there, so don't clear the
+        // tally while one is still being finished.
+        val atRest = when (mode) {
+            ExerciseMode.CURL -> ema > downEnter
+            else -> ema > upExit && !s.inDown
+        }
+        if (atRest) {
+            s.clearForm()
+        } else {
+            s.repFrames++
+            if (formOk) s.goodFormFrames++
+        }
+
+        var repFinished = false
+
         if (!s.inDown) {
             if (wantDown && canMove) {
                 s.streak++
@@ -165,7 +197,10 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
                     s.phase = "UP"
                     s.lastTransitionMs = now
                     s.streak = 0
-                    if (running) s.reps++
+                    repFinished = true
+                    val formShare = s.goodFormFrames.toDouble() / s.repFrames.coerceAtLeast(1)
+                    if (running && formShare >= MIN_GOOD_FORM_SHARE) s.reps++
+                    s.clearForm()
                 }
             } else {
                 s.streak = 0
@@ -186,6 +221,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
             inDown = s.inDown,
             streak = s.streak,
             canMove = canMove,
+            repFinished = repFinished,
             debug = "raw=${rawAngle.toInt()} ema=${ema.toInt()} gap=${gap}ms " +
                     "downEnter=${downEnter.toInt()} upExit=${upExit.toInt()}"
         )
@@ -238,6 +274,11 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
             s.ema = alpha * v + (1 - alpha) * s.ema
         }
         return s.ema
+    }
+
+    private companion object {
+        /** A rep counts if form was good for at least this share of it. */
+        const val MIN_GOOD_FORM_SHARE = 0.5
     }
 }
 
