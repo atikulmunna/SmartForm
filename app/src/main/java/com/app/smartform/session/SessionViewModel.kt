@@ -1,14 +1,19 @@
 package com.app.smartform.session
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.app.smartform.calibration.AngleReading
+import com.app.smartform.calibration.AngleSampler
+import com.app.smartform.calibration.CalibrationResult
 import com.app.smartform.calibration.CalibrationState
 import com.app.smartform.calibration.CalibrationStep
 import com.app.smartform.calibration.CalibrationStore
+import com.app.smartform.calibration.Calibrator
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PostureFeedback
@@ -20,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** Immutable snapshot the workout UI renders from. */
 data class SessionUiState(
@@ -64,7 +68,7 @@ class SessionViewModel(
     private val engine = SessionEngine()
 
     private var profile = CalibrationProfile()
-    private var lastPoseFrame: PoseFrame? = null
+    private val angleSampler = AngleSampler()
     private var running = false
 
     private var modeIndex = saved[KEY_MODE] ?: 0
@@ -98,8 +102,10 @@ class SessionViewModel(
 
     /** Called on the main thread (ML Kit success callback). */
     fun submitPoseFrame(frame: PoseFrame) {
-        lastPoseFrame = frame
         val mode = currentMode()
+        if (_calib.value.isActive) {
+            engine.primaryAngle(mode, frame)?.let { angleSampler.add(it, SystemClock.uptimeMillis()) }
+        }
 
         val out = engine.onFrame(frame, mode, running, profile)
         val stats = engine.stats()
@@ -193,6 +199,7 @@ class SessionViewModel(
     fun startCalibration() {
         if (running) return
         val mode = currentMode()
+        angleSampler.clear()
         _calib.value = CalibrationState(
             isActive = true,
             mode = mode,
@@ -210,67 +217,54 @@ class SessionViewModel(
         val c = _calib.value
         if (!c.isActive) return
 
-        val a = engine.primaryAngle(currentMode(), lastPoseFrame)
-        if (a == null) {
-            _calib.value = c.copy(message = "No angle detected (ensure joints visible).")
-            return
+        val a = when (val reading = angleSampler.read(SystemClock.uptimeMillis())) {
+            is AngleReading.Steady -> reading.angle
+            AngleReading.Moving -> {
+                _calib.value = c.copy(message = "Hold the pose still, then pinch-hold again.")
+                return
+            }
+            AngleReading.NotVisible -> {
+                _calib.value = c.copy(message = "Can't see your joints. Step back so your whole body is in view.")
+                return
+            }
         }
+        angleSampler.clear()
 
-        _calib.value = when (c.step) {
-            CalibrationStep.BASELINE_UP -> c.copy(
+        val first = c.capturedUpAngle
+        if (c.step == CalibrationStep.BASELINE_UP || first == null) {
+            _calib.value = c.copy(
                 step = CalibrationStep.BASELINE_DOWN,
                 capturedUpAngle = a,
                 message = "Captured UP (${a.toInt()}°). Now do DOWN pose and pinch-hold."
             )
+            return
+        }
 
-            CalibrationStep.BASELINE_DOWN -> {
-                val up = c.capturedUpAngle
-                if (up != null) {
-                    val newProfile = buildCalibratedProfile(profile, c.mode, up, a)
-                    viewModelScope.launch { store.saveProfile(newProfile) }
-                    c.copy(
-                        isActive = false,
-                        capturedDownAngle = a,
-                        message = "Saved: UP=${up.toInt()}°, DOWN=${a.toInt()}°"
-                    )
-                } else {
-                    c.copy(message = "Missing UP capture, restart calibration.")
-                }
+        _calib.value = when (val result = Calibrator.calibrate(c.mode, first, a)) {
+            is CalibrationResult.Usable -> {
+                val newProfile = profile.with(c.mode, result.thresholds)
+                viewModelScope.launch { store.saveProfile(newProfile) }
+                c.copy(
+                    isActive = false,
+                    capturedDownAngle = a,
+                    message = "Saved: UP=${first.toInt()}°, DOWN=${a.toInt()}°"
+                )
             }
+            is CalibrationResult.TooSimilar -> restarted(
+                c, "Those poses were too alike (${result.differenceDeg.toInt()}° apart)."
+            )
+            CalibrationResult.NeverStraight -> restarted(
+                c, "One pose needs to be fully straight."
+            )
         }
     }
 
-    private fun buildCalibratedProfile(
-        existing: CalibrationProfile,
-        mode: ExerciseMode,
-        up: Double,
-        down: Double
-    ): CalibrationProfile {
-        val hi = maxOf(up, down)
-        val lo = minOf(up, down)
-        val range = maxOf(15.0, abs(hi - lo))
-        val margin = range * 0.15
-
-        return when (mode) {
-            ExerciseMode.CURL -> {
-                val upThresh = (minOf(up, down) + margin).coerceIn(20.0, 140.0)
-                val downThresh = (maxOf(up, down) - margin).coerceIn(80.0, 180.0)
-                existing.copy(curl = RepThresholds(downThresh, upThresh))
-            }
-
-            ExerciseMode.SQUAT -> {
-                val downThresh = (minOf(up, down) + margin).coerceIn(40.0, 160.0)
-                val upThresh = (maxOf(up, down) - margin).coerceIn(80.0, 180.0)
-                existing.copy(squat = RepThresholds(downThresh, upThresh))
-            }
-
-            ExerciseMode.PUSHUP -> {
-                val downThresh = (minOf(up, down) + margin).coerceIn(40.0, 160.0)
-                val upThresh = (maxOf(up, down) - margin).coerceIn(80.0, 180.0)
-                existing.copy(pushup = RepThresholds(downThresh, upThresh))
-            }
-        }
-    }
+    private fun restarted(c: CalibrationState, reason: String) = CalibrationState(
+        isActive = true,
+        mode = c.mode,
+        step = CalibrationStep.BASELINE_UP,
+        message = "$reason Let's try again: do UP pose for ${modeName(c.mode)} and pinch-hold."
+    )
 
     // ---- Helpers ---------------------------------------------------------------
 

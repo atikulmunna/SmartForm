@@ -29,4 +29,10 @@ data class CalibrationProfile(
         ExerciseMode.SQUAT -> squat
         ExerciseMode.PUSHUP -> pushup
     }
+
+    fun with(mode: ExerciseMode, thresholds: RepThresholds): CalibrationProfile = when (mode) {
+        ExerciseMode.CURL -> copy(curl = thresholds)
+        ExerciseMode.SQUAT -> copy(squat = thresholds)
+        ExerciseMode.PUSHUP -> copy(pushup = thresholds)
+    }
 }

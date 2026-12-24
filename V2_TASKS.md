@@ -69,10 +69,10 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Curls also count with the other hand on the hip or holding something.
   Done when: 20 non-stop alternating curls count as 20, and two-arm curls aren't doubled.
 
-- [ ] **1.8 Calibration can save unusable thresholds**
-  Capturing the same pose twice makes tiny movements count. (Small ranges that could never be
-  reached were fixed by 1.4; keep a test for it.)
-  Average several frames, reject ranges that are too small, and explain why.
+- [x] **1.8 Calibration can save unusable thresholds**
+  Captures use the middle of the last 0.6s and ask you to hold still if you're moving. Poses
+  less than 40° apart, or without a straight one, are refused with a reason. Broken settings
+  saved by 1.0.2 fall back to the defaults.
   Done when: any calibration that saves can count the movement it was made from.
 
 ### Things that break a workout

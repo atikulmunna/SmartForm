@@ -41,10 +41,12 @@ class CalibrationStore(private val context: Context) {
                 val pushDown = p[Keys.PUSHUP_DOWN] ?: defaults.pushup.downThresh
                 val pushUp = p[Keys.PUSHUP_UP] ?: defaults.pushup.upThresh
 
-                CalibrationProfile(
-                    curl = RepThresholds(downThresh = curlDown, upThresh = curlUp),
-                    squat = RepThresholds(downThresh = squatDown, upThresh = squatUp),
-                    pushup = RepThresholds(downThresh = pushDown, upThresh = pushUp)
+                Calibrator.repair(
+                    CalibrationProfile(
+                        curl = RepThresholds(downThresh = curlDown, upThresh = curlUp),
+                        squat = RepThresholds(downThresh = squatDown, upThresh = squatUp),
+                        pushup = RepThresholds(downThresh = pushDown, upThresh = pushUp)
+                    )
                 )
             }
 

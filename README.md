@@ -76,7 +76,7 @@ Bicep curls, squats, and push-ups — each with its own rep thresholds and indep
 - Maintains a recent rep timeline and a running average session score
 
 ### Calibration
-- Per-exercise calibration adapts thresholds to the user
+- Per-exercise calibration adapts thresholds to the user, and refuses poses that couldn't work
 - Stored locally with DataStore; reset-to-defaults supported
 
 ### Session summary (graphs)
@@ -168,6 +168,7 @@ Domain logic is covered by host-JVM unit tests:
 - `RepQualityEvaluatorTest` — depth %, verdicts, tempo thresholds, curl (inverted-threshold) depth
 - `SessionTrackerTest` — verdict tallies, average score, timeline cap, snapshot
 - `PoseMathTest` — joint-angle geometry
+- `CalibratorTest`, `AngleSamplerTest` — every calibration that saves can count its own movement
 - `CalibrationProfileTest` — default thresholds
 
 ## Requirements
