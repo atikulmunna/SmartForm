@@ -24,9 +24,15 @@ import java.util.concurrent.Executors
 
 private const val TAG = "CameraPreview"
 
+/**
+ * Shows the front camera and feeds its frames to the pose and hand models.
+ *
+ * @param active false turns the camera off, and with it both models.
+ */
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
+    active: Boolean = true,
     onPoseFrame: (PoseFrame) -> Unit,
     onHandFrame: (HandFrame?) -> Unit,
     onGesturesAvailable: (Boolean) -> Unit = {}
@@ -41,8 +47,6 @@ fun CameraPreview(
         }
     }
 
-    val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
-
     val poseExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
     val handExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
 
@@ -51,10 +55,25 @@ fun CameraPreview(
 
     LaunchedEffect(handProcessor) { onGesturesAvailable(handProcessor.available) }
 
-    DisposableEffect(lifecycleOwner) {
-        val mainExecutor = ContextCompat.getMainExecutor(context)
+    // Declared before the camera effect, so it is cleaned up after the camera has stopped.
+    DisposableEffect(Unit) {
+        onDispose {
+            // Closed on their own threads, so a frame still being read can finish first.
+            poseExecutor.execute { runCatching { poseProcessor.close() } }
+            handExecutor.execute { runCatching { handProcessor.close() } }
+            poseExecutor.shutdown()
+            handExecutor.shutdown()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, active) {
+        if (!active) return@DisposableEffect onDispose { }
+
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        var stopped = false
 
         val listener = Runnable {
+            if (stopped) return@Runnable
             val cameraProvider = cameraProviderFuture.get()
 
             val preview = Preview.Builder()
@@ -121,14 +140,12 @@ fun CameraPreview(
             }
         }
 
-        cameraProviderFuture.addListener(listener, mainExecutor)
+        cameraProviderFuture.addListener(listener, ContextCompat.getMainExecutor(context))
 
         onDispose {
-            runCatching { cameraProviderFuture.get().unbindAll() }
-            runCatching { poseProcessor.close() }
-            runCatching { handProcessor.close() }
-            runCatching { poseExecutor.shutdownNow() }
-            runCatching { handExecutor.shutdownNow() }
+            stopped = true
+            // Not ready yet means nothing was started. Waiting for it here would freeze the app.
+            if (cameraProviderFuture.isDone) runCatching { cameraProviderFuture.get().unbindAll() }
         }
     }
 

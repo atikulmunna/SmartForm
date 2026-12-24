@@ -94,7 +94,6 @@ import dev.chrisbanes.haze.haze
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.session.ClearRequest
-import com.app.smartform.session.SessionStats
 import com.app.smartform.session.SessionViewModel
 import com.app.smartform.ui.SessionSummaryScreen
 import com.app.smartform.ui.charts.QualityTimeline
@@ -136,12 +135,13 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     val handFrame by vm.handFrame.collectAsState()
 
     val clearRequest by vm.clearRequest
+    val summary by vm.summary
 
     // ---- Gestures (transient UI only) ----
     val gestureHold = remember { GestureHold() }
     var gestureLabel by remember { mutableStateOf<String?>(null) }
     var gestureLabelUntil by remember { mutableLongStateOf(0L) }
-    val gesturesOn = clearRequest == null
+    val gesturesOn = clearRequest == null && summary == null
     val handFreshMs = 250L
 
     // Shared between the camera backdrop and the glass HUD card that blurs it.
@@ -158,7 +158,6 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
     BackHandler(enabled = ui.isRunning || ui.reps > 0) { activity.moveTaskToBack(true) }
 
     var showDebug by remember { mutableStateOf(false) }
-    var summaryStats by remember { mutableStateOf<SessionStats?>(null) }
     var gesturesAvailable by remember { mutableStateOf(true) }
 
     // Gesture loop: detect -> hold -> ViewModel
@@ -239,6 +238,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
             ) {
                 CameraPreview(
                     modifier = Modifier.fillMaxSize(),
+                    active = summary == null,
                     onPoseFrame = { vm.submitPoseFrame(it) },
                     onHandFrame = { vm.submitHandFrame(it) },
                     onGesturesAvailable = { gesturesAvailable = it }
@@ -325,7 +325,7 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
                 ControlsRow(
                     isRunning = ui.isRunning,
                     onToggle = { vm.toggleRunning() },
-                    onEnd = { summaryStats = vm.endSession() }
+                    onEnd = { vm.endSession() }
                 )
 
                 AnimatedVisibility(visible = calib.isActive || calib.message.isNotBlank()) {
@@ -388,14 +388,9 @@ private fun CameraScreen(vm: SessionViewModel = viewModel()) {
             }
 
             // Full-screen Summary (no nav)
-            summaryStats?.let { stats ->
-                SessionSummaryScreen(
-                    stats = stats,
-                    onDone = {
-                        vm.resetSession()
-                        summaryStats = null
-                    }
-                )
+            summary?.let { stats ->
+                BackHandler { vm.returnToSession() }
+                SessionSummaryScreen(stats = stats, onDone = { vm.finishSummary() })
             }
         }
     }

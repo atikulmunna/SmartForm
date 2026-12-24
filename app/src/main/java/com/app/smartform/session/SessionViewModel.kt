@@ -88,6 +88,10 @@ class SessionViewModel(
     private val _clearRequest = mutableStateOf<ClearRequest?>(null)
     val clearRequest: State<ClearRequest?> = _clearRequest
 
+    /** The finished session, while its summary is open. Kept here so rotation doesn't lose it. */
+    private val _summary = mutableStateOf<SessionStats?>(null)
+    val summary: State<SessionStats?> = _summary
+
     // Hand frames come from a background analyzer thread -> keep them off Compose state.
     private val _handFrame = MutableStateFlow<HandFrame?>(null)
     val handFrame: StateFlow<HandFrame?> = _handFrame.asStateFlow()
@@ -221,9 +225,22 @@ class SessionViewModel(
         )
     }
 
-    fun endSession(): SessionStats {
+    /** Stops the session and opens its summary. */
+    fun endSession() {
         setRunning(false)
-        return engine.stats()
+        cancelClear()
+        _summary.value = engine.stats()
+    }
+
+    /** Closes the summary and starts over. */
+    fun finishSummary() {
+        _summary.value = null
+        resetSession()
+    }
+
+    /** Closes the summary and goes back to the paused session, so ending by mistake loses nothing. */
+    fun returnToSession() {
+        _summary.value = null
     }
 
     // ---- Calibration -----------------------------------------------------------

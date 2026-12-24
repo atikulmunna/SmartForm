@@ -85,8 +85,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   reset button ask first. Back puts the app in the background instead of closing it.
   Done when: no gesture can erase reps without confirmation.
 
-- [ ] **1.11 Summary screen fixes**
-  Gestures still work behind it, Back exits the app, rotation loses it, the models keep running.
+- [x] **1.11 Summary screen fixes**
+  The camera and both models are off while the summary is open. Done starts over; Back returns
+  to the paused session with its reps, so tapping End by mistake loses nothing.
   Done when: gestures are off, Back closes the summary, rotation keeps it, models are paused.
 
 - [ ] **1.12 Permission dead end**
