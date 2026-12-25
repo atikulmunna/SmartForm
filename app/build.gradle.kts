@@ -40,6 +40,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the real app as "SmartForm Dev" instead of replacing it.
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

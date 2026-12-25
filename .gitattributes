@@ -14,3 +14,4 @@ gradlew     text eol=lf
 *.jar  binary
 *.task binary
 *.tflite binary
+*.gz binary

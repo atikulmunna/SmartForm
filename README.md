@@ -102,6 +102,7 @@ app/src/main/java/com/app/smartform/
 ├── guide/               first-time guide: content, timing, what was seen
 ├── hand/                MediaPipe hand landmarks
 ├── pose/                ML Kit pose, joint angles, form check, body lines
+├── record/              records sets for the tests, development builds only
 ├── reps/                rep counter, scoring, thresholds
 ├── session/             engine, totals, view model
 ├── settings/            what can be switched on and off
@@ -121,7 +122,7 @@ You need JDK 17 or newer and the Android SDK (platform 35). A real phone is best
 ```bash
 git clone https://github.com/atikulmunna/SmartForm.git
 cd SmartForm
-./gradlew :app:installDebug          # build and install on a connected phone
+./gradlew :app:installDebug          # build and install "SmartForm Dev" next to the real app
 ./gradlew :app:testDebugUnitTest     # run the unit tests
 ```
 

@@ -161,8 +161,11 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 
 ## Phase 2: Foundations for 2.0
 
-- [ ] **2.1 Record and replay real sets**
-  Save joint positions (never video) from the Debug panel with the true rep count.
+- [~] **2.1 Record and replay real sets**
+  Development builds install as "SmartForm Dev" next to the real app and record every set: joint
+  positions without face or fingers, never video. After a set they ask for the true rep count.
+  `RecordedSetsTest` replays every file in `app/src/test/resources/recordings`; its README says how
+  to add one. Release builds contain none of this. Left: record the real sets.
   Done when: at least 5 real sets per exercise replay as unit tests, including side views.
 
 - [?] **2.2 Trial: MediaPipe pose with 3D joints**

@@ -5,7 +5,9 @@ import android.graphics.Rect
 data class PosePoint(
     val x: Float,
     val y: Float,
-    val inFrameLikelihood: Float
+    val inFrameLikelihood: Float,
+    /** Depth, in about the same scale as [x]. Smaller is closer to the camera. Only recorded so far. */
+    val z: Float = 0f
 )
 
 data class PoseFrame(

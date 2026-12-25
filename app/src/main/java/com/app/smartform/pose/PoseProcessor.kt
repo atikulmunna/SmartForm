@@ -67,7 +67,8 @@ class PoseProcessor(context: Context) {
                     lm.landmarkType to PosePoint(
                         x = lm.position.x,
                         y = lm.position.y,
-                        inFrameLikelihood = lm.inFrameLikelihood
+                        inFrameLikelihood = lm.inFrameLikelihood,
+                        z = lm.position3D.z
                     )
                 }
 

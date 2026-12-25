@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.app.smartform.BuildConfig
 import com.app.smartform.calibration.CalibrationStep
 import com.app.smartform.camera.CameraPreview
 import com.app.smartform.camera.CameraStatus
@@ -63,6 +64,7 @@ import com.app.smartform.settings.Settings
 import com.app.smartform.ui.CalibrationControls
 import com.app.smartform.ui.CalibrationDialog
 import com.app.smartform.ui.CalibrationPrompt
+import com.app.smartform.ui.SaveSetDialog
 import com.app.smartform.ui.beep
 import com.app.smartform.ui.summary.SummaryScreen
 import com.app.smartform.ui.theme.Charcoal900
@@ -84,6 +86,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
     val handFrame by vm.handFrame.collectAsState()
     val confirmStartOver by vm.confirmStartOver
     val summary by vm.summary
+    val unsavedSet by vm.unsavedSet
     val settings = vm.settings.collectAsState().value ?: Settings()
 
     var cameraStatus by remember { mutableStateOf<CameraStatus?>(null) }
@@ -118,7 +121,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
         guideManaged = false
         if (guideIndex < guides.lastIndex) guideIndex++ else closeGuides()
     }
-    val nothingOpen = !showOptions && !showCalibrate && !confirmStartOver && summary == null
+    val nothingOpen = !showOptions && !showCalibrate && !confirmStartOver && summary == null && unsavedSet == null
     val canTeach = !launching && stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
     LaunchedEffect(canTeach, seenGuides, ui.mode, withHands) {
         val due = Guide.due(ui.mode, seenGuides ?: return@LaunchedEffect, withHands)
@@ -252,6 +255,8 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
                 )
             }
 
+            if (BuildConfig.DEBUG && vm.recordSets.value) RecordingMark(Modifier.align(Alignment.BottomStart))
+
             if (stage != Stage.CALIBRATING && (stage != Stage.NO_CAMERA || ui.isRunning)) {
                 AnimatedContent(
                     targetState = ui.isRunning,
@@ -320,6 +325,8 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
                 settings = settings,
                 isCalibrated = ui.isCalibrated,
                 onSettings = vm::changeSettings,
+                recordSets = vm.recordSets.value,
+                onRecordSets = vm::setRecordSets,
                 onCalibrate = {
                     showOptions = false
                     showCalibrate = true
@@ -371,6 +378,10 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
             }
         }
         BackHandler(enabled = summary != null) { vm.returnToSession() }
+
+        if (BuildConfig.DEBUG && unsavedSet != null) {
+            SaveSetDialog(onSave = vm::saveRecording, onDiscard = vm::discardRecording)
+        }
     }
 }
 

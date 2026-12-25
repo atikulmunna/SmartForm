@@ -1,6 +1,7 @@
 package com.app.smartform.testing
 
 import com.app.smartform.pose.PoseFrame
+import com.app.smartform.record.SetRecorder
 import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.session.EngineFrame
@@ -12,8 +13,12 @@ import kotlin.math.cos
 /** Smooth 0 -> 1 -> 0 over one rep, as [t] goes from 0 to 1. */
 fun repCurve(t: Double): Double = if (t <= 0.0 || t >= 1.0) 0.0 else (1 - cos(2 * PI * t)) / 2
 
-/** Plays frames through the real [SessionEngine] on a fake clock. */
-class SimulatedWorkout(private val mode: ExerciseMode, private val fps: Int = 30) {
+/** Plays frames through the real [SessionEngine] on a fake clock, and into [recorder] if there is one. */
+class SimulatedWorkout(
+    private val mode: ExerciseMode,
+    private val fps: Int = 30,
+    private val recorder: SetRecorder? = null
+) {
 
     private var clockMs = 1_000L
     private val engine = SessionEngine { clockMs }
@@ -33,7 +38,9 @@ class SimulatedWorkout(private val mode: ExerciseMode, private val fps: Int = 30
         val frames = (seconds * fps).toInt()
         for (i in 0 until frames) {
             clockMs = startMs + i * 1000L / fps
-            lastFrame = engine.onFrame(pose(i.toDouble() / fps, frameIndex++), mode, running, CalibrationProfile())
+            val frame = pose(i.toDouble() / fps, frameIndex++)
+            recorder?.add(frame, clockMs, running)
+            lastFrame = engine.onFrame(frame, mode, running, CalibrationProfile())
         }
         clockMs = startMs + frames * 1000L / fps
         return this

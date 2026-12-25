@@ -440,6 +440,15 @@ fun StartOverDialog(reps: Int, onClear: () -> Unit, onKeep: () -> Unit) {
     )
 }
 
+/** Development only: shows that this set is being recorded. */
+@Composable
+fun RecordingMark(modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(QualityColors.TooFast))
+        Text("Rec", style = OnCamera, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OptionsSheet(
@@ -447,6 +456,8 @@ fun OptionsSheet(
     settings: Settings,
     isCalibrated: Boolean,
     onSettings: (Settings) -> Unit,
+    recordSets: Boolean,
+    onRecordSets: (Boolean) -> Unit,
     onCalibrate: () -> Unit,
     onStartOver: () -> Unit,
     onDismiss: () -> Unit
@@ -493,7 +504,10 @@ fun OptionsSheet(
             SwitchRow("Sounds", settings.sounds) { onSettings(settings.copy(sounds = it)) }
             if (ui.reps > 0) OptionRow("Start over", repCount(ui.reps), onStartOver)
             // Only in builds made for development. Releases don't contain it at all.
-            if (BuildConfig.DEBUG) OptionRow("Debug", null) { showDebug = true }
+            if (BuildConfig.DEBUG) {
+                SwitchRow("Record sets", recordSets, onRecordSets)
+                OptionRow("Debug", null) { showDebug = true }
+            }
         }
     }
 }

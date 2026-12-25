@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.app.smartform.BuildConfig
 import com.app.smartform.calibration.CalibrationFlow
 import com.app.smartform.calibration.CalibrationProgress
 import com.app.smartform.calibration.CalibrationStore
@@ -15,18 +16,25 @@ import com.app.smartform.guide.GuideStore
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PostureFeedback
+import com.app.smartform.record.CameraAngle
+import com.app.smartform.record.RecordedSet
+import com.app.smartform.record.RecordingStore
+import com.app.smartform.record.SetRecorder
 import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.settings.Settings
 import com.app.smartform.settings.SettingsStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** Immutable snapshot the workout UI renders from. */
 data class SessionUiState(
@@ -73,7 +81,10 @@ class SessionViewModel(
     private val store = CalibrationStore(app)
     private val guideStore = GuideStore(app)
     private val settingsStore = SettingsStore(app)
-    private val engine = SessionEngine()
+
+    /** When the current pose frame arrived. The engine's clock, so a recorded set replays exactly. */
+    private var frameMs = 0L
+    private val engine = SessionEngine { frameMs }
 
     private var profile = CalibrationProfile()
     private var calibration: CalibrationFlow? = null
@@ -112,6 +123,15 @@ class SessionViewModel(
     private val _settings = MutableStateFlow<Settings?>(null)
     val settings: StateFlow<Settings?> = _settings.asStateFlow()
 
+    // Recording sets for the unit tests: development builds only.
+    private val recorder = if (BuildConfig.DEBUG) SetRecorder() else null
+    private val _recordSets = mutableStateOf(BuildConfig.DEBUG)
+    val recordSets: State<Boolean> = _recordSets
+
+    /** A finished recording, while asking what really happened in it. */
+    private val _unsavedSet = mutableStateOf<RecordedSet?>(null)
+    val unsavedSet: State<RecordedSet?> = _unsavedSet
+
     init {
         val mode = currentMode()
         _uiState.value = _uiState.value.copy(
@@ -147,8 +167,10 @@ class SessionViewModel(
     /** Called on the main thread (ML Kit success callback). */
     fun submitPoseFrame(frame: PoseFrame) {
         val mode = currentMode()
+        frameMs = SystemClock.uptimeMillis()
+        if (_recordSets.value) recorder?.add(frame, frameMs, running)
         val out = engine.onFrame(frame, mode, running, profile)
-        calibration?.addFrame(engine.primaryAngle(mode, frame), out.posture, SystemClock.uptimeMillis())
+        calibration?.addFrame(engine.primaryAngle(mode, frame), out.posture, frameMs)
         val stats = engine.stats()
 
         _uiState.value = SessionUiState(
@@ -181,6 +203,8 @@ class SessionViewModel(
     // ---- Session controls ------------------------------------------------------
 
     fun setRunning(run: Boolean) {
+        // Without reps there is no summary, but a set the app missed entirely is worth recording most.
+        if (running && !run && !hasReps) offerRecording()
         running = run
         _uiState.value = _uiState.value.copy(
             isRunning = run,
@@ -226,6 +250,7 @@ class SessionViewModel(
     /** Clears rep count + session tallies; leaves running state untouched. */
     fun resetSession() {
         engine.reset()
+        recorder?.reset()
         val mode = currentMode()
         _uiState.value = _uiState.value.copy(
             mode = mode,
@@ -254,12 +279,42 @@ class SessionViewModel(
     /** Closes the summary and starts over. */
     fun finishSummary() {
         _summary.value = null
+        offerRecording()
         resetSession()
     }
 
     /** Closes the summary and goes back to the paused session, so ending by mistake loses nothing. */
     fun returnToSession() {
         _summary.value = null
+    }
+
+    // ---- Recording (development builds only) ------------------------------------
+
+    fun setRecordSets(on: Boolean) {
+        _recordSets.value = on
+        if (!on) recorder?.reset()
+    }
+
+    private fun offerRecording() {
+        val mode = currentMode()
+        _unsavedSet.value = recorder?.take(mode, thresholdsFor(mode), engine.stats().reps)
+    }
+
+    fun saveRecording(reps: Int, angle: CameraAngle) {
+        val set = _unsavedSet.value ?: return
+        _unsavedSet.value = null
+        viewModelScope.launch {
+            _notice.value = try {
+                val total = withContext(Dispatchers.IO) { RecordingStore(getApplication()).save(set, reps, angle) }
+                Notice("Set saved. $total so far.")
+            } catch (e: IOException) {
+                Notice("The set couldn't be saved.")
+            }
+        }
+    }
+
+    fun discardRecording() {
+        _unsavedSet.value = null
     }
 
     // ---- Calibration -----------------------------------------------------------
