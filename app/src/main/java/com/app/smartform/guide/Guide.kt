@@ -72,6 +72,16 @@ enum class Guide(
         fun help(mode: ExerciseMode, withHands: Boolean): List<Guide> =
             listOf(of(mode)) + gestures(withHands)
 
+        /**
+         * What counts as seen when the card is closed on page [index]: the pages up to there, and
+         * the rest of the same subject. Closing the gestures doesn't skip an exercise that comes
+         * after them, so that one still opens by itself.
+         */
+        fun seenWhenClosed(pages: List<Guide>, index: Int): List<Guide> {
+            val aboutGestures = pages[index].target != null
+            return pages.filterIndexed { i, page -> i <= index || (page.target != null) == aboutGestures }
+        }
+
         private fun gestures(withHands: Boolean) = if (withHands) listOf(PINCH, PALM) else emptyList()
     }
 }

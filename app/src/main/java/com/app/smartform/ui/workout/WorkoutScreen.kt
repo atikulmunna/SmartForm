@@ -116,7 +116,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
 
     val closeGuides: () -> Unit = {
         guideManaged = false
-        vm.markSeen(guides)
+        if (guide != null) vm.markSeen(Guide.seenWhenClosed(guides, guideIndex))
         guides = emptyList()
     }
     val nextGuide: () -> Unit = {

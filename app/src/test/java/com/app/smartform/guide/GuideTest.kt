@@ -19,6 +19,18 @@ class GuideTest {
     }
 
     @Test
+    fun `closing the gestures still leaves the exercise to be shown`() {
+        val first = Guide.due(ExerciseMode.CURL, emptySet(), withHands = true)
+        val closedOnPinch = Guide.seenWhenClosed(first, index = 0).toSet()
+        assertEquals(setOf(PINCH, PALM), closedOnPinch)
+        assertEquals(listOf(CURL), Guide.due(ExerciseMode.CURL, closedOnPinch, withHands = true))
+
+        val closedOnCurl = closedOnPinch + Guide.seenWhenClosed(listOf(CURL), index = 0)
+        assertEquals(emptyList<Guide>(), Guide.due(ExerciseMode.CURL, closedOnCurl, withHands = true))
+        assertEquals("read to the end", first, Guide.seenWhenClosed(first, index = 2))
+    }
+
+    @Test
     fun `another exercise shows only its own guide, once`() {
         val seen = setOf(PINCH, PALM, CURL)
         assertEquals(emptyList<Guide>(), Guide.due(ExerciseMode.CURL, seen, withHands = true))

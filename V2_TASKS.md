@@ -135,6 +135,11 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Close to the camera the tapping hand looks like a pinch. Gestures now wait 1.5s after a touch.
   Done when: tapping Start on a real phone never pauses the set.
 
+- [~] **1.20 Closing the gesture guide also skips the Curl guide**
+  On the first start all three were one card, and closing it marked them all as seen. Closing the
+  gestures now leaves the exercise, which then opens by itself.
+  Done when: the Curl guide shows on a first start, however the gestures are closed.
+
 ---
 
 ## New look
