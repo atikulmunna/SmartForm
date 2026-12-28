@@ -141,7 +141,7 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   gestures now leaves the exercise, which then opens by itself.
   Done when: the Curl guide shows on a first start, however the gestures are closed.
 
-- [~] **1.21 Push-ups facing the phone never count**
+- [x] **1.21 Push-ups facing the phone never count**
   The form check only knew a plank from the side. From the front the body points at the camera and
   looked like standing. Hands level with the feet now count as push-up position too.
   Done when: push-ups from the front count on a real phone.
@@ -188,7 +188,7 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   Development builds install as "SmartForm Dev" next to the real app and record every set: joint
   positions without face or fingers, never video. After a set they ask for the true rep count.
   `RecordedSetsTest` replays every file in `app/src/test/resources/recordings`; its README says how
-  to add one. Release builds contain none of this. So far: 6 squat sets, 2 curl sets and 2 push-up sets.
+  to add one. Release builds contain none of this. So far: 6 squat sets, 4 curl sets (none from the side) and 3 push-up sets.
   Done when: at least 5 real sets per exercise replay as unit tests, including side views.
 
 - [?] **2.2 Trial: MediaPipe pose with 3D joints**
