@@ -69,6 +69,7 @@ class PostureEvaluatorTest {
         assertEquals("standing", "Adjust form", check(standing, PUSHUP, side).status)
         assertEquals("standing, front", "Adjust form", check(standing, PUSHUP).status)
         assertEquals("bent over", "Adjust form", check(bentOver, PUSHUP, side).status)
+        assertEquals("bent over, front", "Adjust form", check(bentOver, PUSHUP).status)
         for (depth in listOf(0.25, 0.5, 0.75, 1.0)) {
             assertEquals("squat $depth", "Adjust form", check(squatBody(depth), PUSHUP, side).status)
         }

@@ -18,7 +18,7 @@ data class CountedRep(
     val durationMs: Long
 )
 
-/** Where the body is in the picture, in pixels: how long the upper body looks, and how low the hips are. */
+/** Where the body is: how long the upper body looks and how low the hips are, as shares of the picture's height. */
 data class BodyPlace(val torso: Double, val hipY: Double)
 
 data class RepResult(
@@ -46,6 +46,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
     private class State {
         var reps = 0
         val joints = List(2) { JointTracker() }
+        val places = PlaceTracker()
 
         /** The last rep each joint was credited with. */
         val lastCounted = arrayOfNulls<Movement>(2)
@@ -95,10 +96,11 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         val s = states.getOrPut(mode) { State() }
         val nowMs = now()
         val counted = mutableListOf<CountedRep>()
+        s.places.update(place, nowMs)
 
         angles.forEachIndexed { i, angle ->
             if (angle == null) return@forEachIndexed
-            val done = s.joints[i].update(angle, place, nowMs, running, formOk, thresholds)
+            val done = s.joints[i].update(angle, s.places, nowMs, running, formOk, thresholds)
             if (done == null || !done.valid || !done.isOnTheSpot(mode)) return@forEachIndexed
 
             // Two arms curling together are one rep, counted when the first arm finishes.
@@ -171,20 +173,64 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         val lh = visible(f, LEFT_HIP) ?: return null
         val rh = visible(f, RIGHT_HIP) ?: return null
         val hipY = (lh.y + rh.y) / 2.0
-        return BodyPlace(hypot((ls.x + rs.x - lh.x - rh.x) / 2.0, (ls.y + rs.y) / 2.0 - hipY), hipY)
+        val torso = hypot((ls.x + rs.x - lh.x - rh.x) / 2.0, (ls.y + rs.y) / 2.0 - hipY)
+        return BodyPlace(torso / f.imageHeight, hipY / f.imageHeight)
     }
 
     private fun visible(f: PoseFrame, joint: Int): PosePoint? =
         f.points[joint]?.takeIf { it.inFrameLikelihood >= 0.45f }
 }
 
+/** Remembers where the body was over the last two seconds, smoothed. */
+private class PlaceTracker {
+    private class Seen(val ms: Long, val place: BodyPlace)
+
+    private val seen = ArrayDeque<Seen>()
+
+    val latest: BodyPlace? get() = seen.lastOrNull()?.place
+
+    fun update(raw: BodyPlace?, nowMs: Long) {
+        if (raw == null) return
+        val last = seen.lastOrNull()
+        val place = if (last == null) raw else {
+            val share = smoothingShare(nowMs - last.ms)
+            BodyPlace(
+                torso = last.place.torso + share * (raw.torso - last.place.torso),
+                hipY = last.place.hipY + share * (raw.hipY - last.place.hipY)
+            )
+        }
+        seen += Seen(nowMs, place)
+        while (nowMs - seen.first().ms > MEMORY_MS) seen.removeFirst()
+    }
+
+    /** Where the body was at [ms]. */
+    fun at(ms: Long): BodyPlace? = (seen.lastOrNull { it.ms <= ms } ?: seen.firstOrNull())?.place
+
+    /** The highest the hips have been lately, but not before [sinceMs]. That is standing upright. */
+    fun standingHipY(sinceMs: Long): Double? = seen.filter { it.ms >= sinceMs }.minOfOrNull { it.place.hipY }
+
+    /** Whether the body was in view for the last second before [ms] and stayed the same size. */
+    fun settledBefore(ms: Long): Boolean {
+        val before = seen.filter { it.ms in ms - SETTLED_MS..ms }
+        if (before.isEmpty() || ms - before.first().ms < SETTLED_MS - MAX_GAP_MS) return false
+        if (before.zipWithNext { a, b -> b.ms - a.ms }.any { it > MAX_GAP_MS }) return false
+        return before.maxOf { it.place.torso } <= before.minOf { it.place.torso } * MAX_SETTLED_CHANGE
+    }
+
+    private companion object {
+        const val MEMORY_MS = 2_000L
+        const val SETTLED_MS = 1_000L
+
+        /** 1.14 at most in the second before a real curl, 1.19 and up when just arriving. */
+        const val MAX_SETTLED_CHANGE = 1.17
+    }
+}
+
 /** One trip away from the straight position and back. */
-private class Movement(
-    val startMs: Long,
-    private val startPlace: BodyPlace?,
-    /** How high the hips were while standing before it. */
-    private val standingHipY: Double?
-) {
+private class Movement(val startMs: Long, places: PlaceTracker, lastRepEndMs: Long) {
+    private val startPlace = places.at(startMs)
+    private val standingHipY = places.standingHipY(sinceMs = lastRepEndMs)
+    private val settled = places.settledBefore(startMs)
     private var endPlace: BodyPlace? = null
     private var lowestHipY = 0.0
     var durationMs = 0L
@@ -216,46 +262,65 @@ private class Movement(
     }
 
     /**
-     * False if this was walking, which bends the knees and swings the arms as well. Someone who
-     * walks towards the phone or away from it changes size in the picture. And in a squat the
-     * hips go down, as far as the knees bend, while in a step they stay up.
+     * False if this was walking to or from the phone, or tapping it: that bends the knees and
+     * swings the arms as well. Always true if it isn't known where the body was.
      */
     fun isOnTheSpot(mode: ExerciseMode): Boolean {
         val start = startPlace ?: return true
         val end = endPlace ?: return true
-        // Nobody walks in push-up position, and from the front the upper body is too short to compare.
-        if (mode == ExerciseMode.PUSHUP) return true
-        if (maxOf(start.torso, end.torso) > minOf(start.torso, end.torso) * MAX_SIZE_CHANGE) return false
-        if (mode == ExerciseMode.CURL) return true
+        val size = maxOf(start.torso, end.torso)
+        val sameSize = size <= minOf(start.torso, end.torso) * MAX_SIZE_CHANGE
+        return when (mode) {
+            // The form check only lets push-up position through, and nobody walks in that.
+            ExerciseMode.PUSHUP -> true
+            ExerciseMode.CURL -> sameSize && settled
+            ExerciseMode.SQUAT -> sameSize && size <= MAX_STANDING_TORSO && durationMs >= MIN_SQUAT_MS &&
+                longestGapMs <= MAX_GAP_MS && hipsWentDown(start)
+        }
+    }
 
-        if (durationMs < MIN_SQUAT_MS || longestGapMs > MAX_GAP_MS) return false
+    /** In a squat the hips go down, as far as the knees bend. In a step they stay up. */
+    private fun hipsWentDown(start: BodyPlace): Boolean {
         val expected = start.torso * LEG_TO_TORSO * (1 - sin(Math.toRadians(minAngle / 2)))
         return lowestHipY - (standingHipY ?: start.hipY) >= expected * MIN_HIP_DROP_SHARE
     }
 
     private companion object {
-        // Set between real squats and real walking, measured on the recorded sets at 7 to 30
-        // frames per second. Check them against RecordedSetsTest before changing any.
+        const val MIN_GOOD_FORM_SHARE = 0.5
+        const val TOGETHER_SHARE = 0.5
 
-        /** 1.18 at most in a squat. Walking to the phone is mostly 1.23 and up. */
-        const val MAX_SIZE_CHANGE = 1.2
+        // The limits below lie between real reps and everything else on the recorded sets, at 7 to
+        // 30 frames per second. Check them against RecordedSetsTest before changing any.
+
+        /**
+         * The upper body fills at most 0.28 of the picture's height in a real squat. Much closer
+         * to the phone than that, someone standing doesn't fit into the picture. Stray movements
+         * next to the phone start at 0.34.
+         */
+        const val MAX_STANDING_TORSO = 0.31
 
         /** A straight leg is about this many times as long as the upper body, hip to shoulder. */
         const val LEG_TO_TORSO = 1.7
 
-        /** 0.56 and up in a squat, around 0 in most steps. */
+        /** 0.5 and up in a squat, around 0 in most steps. */
         const val MIN_HIP_DROP_SHARE = 0.4
 
         /** 590 ms and up in a squat. A step bends the knee for about 400. */
         const val MIN_SQUAT_MS = 450L
-
-        /** 400 ms at most in a squat. Next to the phone the ankles are out of the picture for longer. */
-        const val MAX_GAP_MS = 450L
-
-        const val MIN_GOOD_FORM_SHARE = 0.5
-        const val TOGETHER_SHARE = 0.5
     }
 }
+
+/** 1.18 at most from start to end of a rep. Walking to the phone is mostly 1.23 and up. */
+private const val MAX_SIZE_CHANGE = 1.2
+
+/** Joints are never out of sight for more than 400 ms during a real rep. */
+private const val MAX_GAP_MS = 450L
+
+/** How quickly smoothed values follow measured ones. */
+private const val SMOOTHING_MS = 77.0
+
+/** Exponential smoothing by elapsed time, so the result doesn't depend on frame rate. */
+private fun smoothingShare(elapsedMs: Long): Double = 1.0 - exp(-elapsedMs.coerceAtLeast(0L) / SMOOTHING_MS)
 
 /** Follows one joint through straight, bent, and straight again. */
 private class JointTracker {
@@ -271,44 +336,33 @@ private class JointTracker {
     /** The movement in progress, or null while the joint is straight. */
     var current: Movement? = null; private set
 
-    private var place: BodyPlace? = null
-    private var lastStraightPlace: BodyPlace? = null
-
-    /**
-     * Hip heights since the last movement, with their times. The hips have to be compared with
-     * standing: from the front the knees still look straight when they are already well down.
-     */
-    private val standing = ArrayDeque<Pair<Long, Double>>()
     private var lastFrameMs = 0L
     private var lastStraightMs = 0L
     private var lastTransitionMs = 0L
+    private var lastRepEndMs = 0L
     private var crossedFrames = 0
     private var crossedAtMs = 0L
 
     /** Returns the movement if this frame finished one that was deep enough to be a rep. */
     fun update(
         rawAngle: Double,
-        rawPlace: BodyPlace?,
+        places: PlaceTracker,
         nowMs: Long,
         running: Boolean,
         formOk: Boolean,
         thresholds: RepThresholds
     ): Movement? {
         val gapMs = if (started) nowMs - lastFrameMs else 0L
-        smooth(rawAngle, rawPlace, nowMs)
+        smooth(rawAngle, nowMs)
         val depth = thresholds.depthOf(angle)
 
         // Time spent straight isn't part of a rep.
         if (!inRep && depth < STRAIGHT_BELOW) {
             current = null
             lastStraightMs = nowMs
-            lastStraightPlace = place
-            place?.let { standing += nowMs to it.hipY }
-            while (standing.isNotEmpty() && nowMs - standing.first().first > STANDING_MS) standing.removeFirst()
         } else {
-            val m = current
-                ?: Movement(lastStraightMs, lastStraightPlace, standing.minOfOrNull { it.second }).also { current = it }
-            m.follow(place)
+            val m = current ?: Movement(lastStraightMs, places, lastRepEndMs).also { current = it }
+            m.follow(places.latest)
             m.longestGapMs = maxOf(m.longestGapMs, gapMs)
             m.frames++
             if (formOk) m.goodFormFrames++
@@ -333,30 +387,17 @@ private class JointTracker {
         val done = current?.also { it.durationMs = crossedAtMs - it.startMs }
         current = null
         lastStraightMs = nowMs
-        lastStraightPlace = place
-        standing.clear()
+        lastRepEndMs = nowMs
         return done
     }
 
-    /** Exponential smoothing by elapsed time, so the result doesn't depend on frame rate. */
-    private fun smooth(rawAngle: Double, rawPlace: BodyPlace?, nowMs: Long) {
-        val before = place
+    private fun smooth(rawAngle: Double, nowMs: Long) {
         if (started) {
-            val elapsed = (nowMs - lastFrameMs).coerceAtLeast(0L)
-            val share = 1.0 - exp(-elapsed / SMOOTHING_MS)
-            angle += share * (rawAngle - angle)
-            if (rawPlace != null) {
-                place = if (before == null) rawPlace else BodyPlace(
-                    torso = before.torso + share * (rawPlace.torso - before.torso),
-                    hipY = before.hipY + share * (rawPlace.hipY - before.hipY)
-                )
-            }
+            angle += smoothingShare(nowMs - lastFrameMs) * (rawAngle - angle)
         } else {
             started = true
             angle = rawAngle
-            place = rawPlace
             lastStraightMs = nowMs
-            lastStraightPlace = place
         }
         lastFrameMs = nowMs
     }
@@ -378,12 +419,6 @@ private class JointTracker {
 
         /** Shortest time between the start and end of a rep, or between two reps. */
         const val MIN_GAP_MS = 200L
-
-        /** How far back to look for how high the hips are when standing. Covers a slow way down. */
-        const val STANDING_MS = 2_000L
-
-        /** How quickly the smoothed angle and place follow the measured ones. */
-        const val SMOOTHING_MS = 77.0
     }
 }
 

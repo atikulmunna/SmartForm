@@ -120,8 +120,7 @@ object PostureEvaluator {
             }
 
             ExerciseMode.PUSHUP -> {
-                // Pushup is hard from a front cam. We’ll gate conservatively:
-                // require hips + shoulders (already have), plus at least one ankle
+                // Require hips + shoulders (already have), plus at least one ankle.
                 val ra = p(PoseLandmark.RIGHT_ANKLE)
                 val la = p(PoseLandmark.LEFT_ANKLE)
                 if (ra == null && la == null) return outOfView("Need ankles")
@@ -138,7 +137,15 @@ object PostureEvaluator {
                 // squatting also tips the torso, but keeps the ankles below the shoulders.
                 val stretchedOut = abs(ankleX - midShoulderX) > abs(ankleY - midShoulderY)
 
-                if (!notVertical) issues += FormIssue.NOT_IN_PUSHUP_POSITION to "Get into push-up position"
+                // From the front the body points at the camera and looks upright. But hands on the
+                // floor are level with the feet or lower, which they never are when standing.
+                val wrists = listOfNotNull(p(PoseLandmark.LEFT_WRIST), p(PoseLandmark.RIGHT_WRIST))
+                val bodySize = maxOf(hypot(dx, dy), hypot(ls.x - rs.x, ls.y - rs.y))
+                val handsOnFloor = wrists.isNotEmpty() &&
+                    wrists.map { it.y }.average() >= ankleY - bodySize * FLOOR_TOLERANCE
+
+                if (handsOnFloor) Unit
+                else if (!notVertical) issues += FormIssue.NOT_IN_PUSHUP_POSITION to "Get into push-up position"
                 else if (!stretchedOut) issues += FormIssue.LEGS_NOT_STRETCHED to "Stretch your legs out behind you"
 
                 val score = when {
@@ -201,6 +208,9 @@ object PostureEvaluator {
      * camera it is about 0.7, and it shrinks towards 0 as the person turns side-on.
      */
     private const val MIN_FRONTAL_WIDTH_RATIO = 0.6f
+
+    /** How much higher than the feet hands on the floor may look, as a share of the body's size. */
+    private const val FLOOR_TOLERANCE = 0.25f
 
     /** Largest shoulder-to-hip slope difference that still counts as level. */
     private const val MAX_UNEVEN_DEG = 10.0

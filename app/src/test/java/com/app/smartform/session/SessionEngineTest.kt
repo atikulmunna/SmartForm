@@ -136,6 +136,15 @@ class SessionEngineTest {
     }
 
     @Test
+    fun pushupsFromTheFrontOrDiagonal_areCounted() {
+        for (yaw in listOf(-45.0, -20.0, 0.0, 20.0, 45.0, 70.0)) for (height in listOf(0.05, 0.3, 0.8)) {
+            val camera = SimCamera(yaw, 3.0, height, distanceM = 2.4, noisePx = 1.0)
+            val workout = SimulatedWorkout(PUSHUP).reps(10) { d, _ -> camera.view(pushupBody(d)) }
+            assertEquals("$yaw degrees, phone at ${height}m", 10, workout.stats.reps)
+        }
+    }
+
+    @Test
     fun sideOnPushups_withSaggingHips_areCounted() {
         val camera = SimCamera(yawDeg = 90.0, heightM = 0.3, distanceM = 2.2)
         val workout = SimulatedWorkout(PUSHUP).reps(10) { d, _ ->
