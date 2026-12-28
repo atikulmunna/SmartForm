@@ -193,11 +193,17 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   to add one. Release builds contain none of this. So far: 6 squat sets, 4 curl sets (none from the side) and 3 push-up sets.
   Done when: at least 5 real sets per exercise replay as unit tests, including side views.
 
-- [?] **2.2 Trial: MediaPipe pose with 3D joints**
-  Compare with ML Kit on the same sets: accuracy, speed, APK size, telemetry.
-  ML Kit is about 27 MB of the 47 MB APK, and 2D angles misread squat depth from the front.
-  Full squats seen from about 30° off-centre are called shallow (covered by a `knownBug` test).
-  Decision: switch only if it is at least as accurate on the 2.1 recordings.
+- [~] **2.2 Trial: MediaPipe pose with 3D joints**
+  Measured on a Galaxy S23+ with the 3D person, whose true angles are known, seen from 0, 30, 60 and
+  90 degrees. Code on the branch `trial/mediapipe-pose`.
+  - Processor time per picture: ML Kit 61 ms, MediaPipe lite 34 ms, MediaPipe full on the GPU 30 ms.
+  - Average error of the angle. Squat: 27° with ML Kit, 12° with MediaPipe's 3D joints. Curl: 15° and
+    14° (flat joints). Push-up: 31° and 25° (flat joints). So squats would use 3D, the others flat.
+  - A full squat from 30° off-centre reads 121° with ML Kit and 80° with MediaPipe. The truth is 75°.
+  - Neither sees anyone in an empty room.
+  - Without ML Kit the APK would lose about 27 MB and gain 6 to 9 MB, and nothing in the app would
+    need the internet any more, so that permission could go too.
+  Decision: switch only if it is at least as accurate on real sets. The trial app records both models.
 
 - [~] **2.3 One camera analysis stream for both models**
   Preview plus two analysis streams isn't guaranteed on lower-tier cameras, and phones that refused

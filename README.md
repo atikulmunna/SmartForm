@@ -98,7 +98,9 @@ flowchart LR
 app/src/main/java/com/app/smartform/
 ├── MainActivity.kt      permission flow and entry point
 ├── calibration/         guided capture, checks, storage
-├── camera/              CameraX setup and recovery
+├── camera/              CameraX setup and recovery, one stream for both models
+├── crash/               a report to share after a crash
+├── exercise/            everything about each exercise, in one place
 ├── gesture/             pinch and open palm, hold to confirm
 ├── guide/               first-time guide: content, timing, what was seen
 ├── hand/                MediaPipe hand landmarks
