@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,14 +23,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
+import com.app.smartform.crash.CrashReports
+import com.app.smartform.ui.CrashDialog
 import com.app.smartform.ui.PermissionScreen
 import com.app.smartform.ui.launch.LaunchScreen
 import com.app.smartform.ui.launch.launchIsDue
+import com.app.smartform.ui.shareReport
 import com.app.smartform.ui.theme.SmartFormTheme
 import com.app.smartform.ui.workout.WorkoutScreen
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionStatus
 import com.google.accompanist.permissions.rememberPermissionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,10 +62,18 @@ private fun AppRoot() {
 
     var launching by remember { mutableStateOf(launchIsDue()) }
 
+    val reports = remember { CrashReports(activity.applicationContext) }
+    var crash by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { if (crash == null) crash = withContext(Dispatchers.IO) { reports.pending() } }
+    val closeCrash = {
+        crash = null
+        reports.clear()
+    }
+
     SmartFormTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             when (cameraPermission.status) {
-                is PermissionStatus.Granted -> WorkoutScreen(launching)
+                is PermissionStatus.Granted -> WorkoutScreen(covered = launching || crash != null)
                 else -> PermissionScreen(
                     askingFailed = askingFailed,
                     onGrant = { cameraPermission.launchPermissionRequest() },
@@ -74,6 +88,15 @@ private fun AppRoot() {
                 )
             }
             if (launching) LaunchScreen(onDone = { launching = false })
+            crash?.takeIf { !launching }?.let { report ->
+                CrashDialog(
+                    onShare = {
+                        shareReport(activity, report)
+                        closeCrash()
+                    },
+                    onDismiss = closeCrash
+                )
+            }
         }
     }
 }

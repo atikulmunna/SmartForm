@@ -70,6 +70,7 @@ Get the APK from the [latest release](https://github.com/atikulmunna/SmartForm/r
 - Body and hand tracking run on the phone. No picture or video is stored or uploaded.
 - There is no account, and SmartForm has no server. Your calibration is saved on the phone, and Android may include it in your own device backup.
 - The camera is the only permission you're asked for.
+- If the app crashes, it offers you a short report on the next start. It is only sent if you share it.
 - Google's ML Kit library sends Google diagnostics about itself, such as the phone model, app version and detection speed. Camera pictures aren't part of it. [Google lists the details here.](https://developers.google.com/ml-kit/android-data-disclosure)
 
 ## How it works

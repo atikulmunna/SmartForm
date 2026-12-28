@@ -219,14 +219,18 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   angles and scores on every frame as before.
   Still assumed: every exercise starts straight, bends, and straightens. An overhead press starts bent.
 
-- [ ] **2.6 Split up `MainActivity.kt` and add navigation**
-  Home, Workout, Summary, History, Settings. N1 already split the file; navigation is left.
+- [x] **2.6 Split up `MainActivity.kt`**
+  Done with N1. Navigation moved to 3.4: until there is a history, there is nothing to navigate to.
 
-- [ ] **2.7 Automated builds**
-  Run unit tests and a release build on every push.
+- [~] **2.7 Automated builds**
+  `.github/workflows/build.yml` runs the unit tests and a release build on every push. Tried on a
+  fresh copy of the repository without the release key.
+  Done when: the first run on GitHub is green.
 
-- [?] **2.8 Crash reporting**
-  Decision: opt-in reporting service, or a local "share crash log" button that keeps the privacy promise.
+- [x] **2.8 Crash reporting**
+  Decision: keep the privacy promise. After a crash or a freeze the next start offers a short report
+  to share. The app never sends one itself. Crashes inside the camera and tracking libraries are
+  noticed on Android 11 and newer, but only by name, without where they happened.
 
 ---
 
@@ -235,7 +239,7 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 - [ ] **3.1 Voice and sound coaching**: spoken counts, short cues (including hips sagging in push-ups), a tone per rep, mute setting
 - [~] **3.2 Workout screen readable from 2 metres**: now part of N1
 - [ ] **3.3 Guided setup**: "step back", "phone is tilted", "turn sideways", then a 3-2-1 countdown
-- [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export
+- [ ] **3.4 Workout history**: saved sessions, trends, personal bests, streaks, export. Brings the navigation between screens
 - [ ] **3.5 Sets, rep targets and rest timer**
 - [ ] **3.6 Rear camera and landscape**
 - [ ] **3.7 First-run tutorial**: practise the gestures live, reopen it from Settings

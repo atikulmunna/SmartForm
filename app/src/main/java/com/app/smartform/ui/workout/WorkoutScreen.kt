@@ -82,10 +82,10 @@ private enum class Stage { READY, LIVE, PAUSED, CALIBRATING, NO_CAMERA }
 /**
  * The camera, full screen, with as little as possible on top: you, one number, one short cue.
  *
- * @param launching true while the launch animation covers this screen. Guides wait for it.
+ * @param covered true while something else is on top of this screen. Guides and gestures wait for it.
  */
 @Composable
-fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
+fun WorkoutScreen(covered: Boolean, vm: SessionViewModel = viewModel()) {
     val ui by vm.uiState
     val calib by vm.calib
     val notice by vm.notice
@@ -127,7 +127,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
         if (guideIndex < guides.lastIndex) guideIndex++ else closeGuides()
     }
     val nothingOpen = !showOptions && !showCalibrate && !confirmStartOver && summary == null && unsavedSet == null
-    val canTeach = !launching && stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
+    val canTeach = !covered && stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
     LaunchedEffect(canTeach, seenGuides, ui.mode, withHands) {
         val due = Guide.due(ui.mode, seenGuides ?: return@LaunchedEffect, withHands)
         if (!canTeach || due.isEmpty()) return@LaunchedEffect
@@ -146,7 +146,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
     val gestureHold = remember { GestureHold() }
     var held by remember { mutableStateOf(HeldGesture()) }
     var palmRefused by remember { mutableStateOf(false) }
-    val gesturesOn = !launching && nothingOpen && calib == null && cameraProblem == null && !guideManaged
+    val gesturesOn = !covered && nothingOpen && calib == null && cameraProblem == null && !guideManaged
     val handPace = remember { HandPace() }
     SideEffect {
         handPace.need = when {
