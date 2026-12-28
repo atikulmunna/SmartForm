@@ -23,3 +23,6 @@ keystore.properties
 
 # Kotlin compiler logs
 .kotlin/
+
+# Recorded workout sets belong to the person who did them. They stay on their computer.
+/app/src/test/resources/recordings/*.txt.gz
