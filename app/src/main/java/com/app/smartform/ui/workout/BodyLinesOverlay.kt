@@ -43,10 +43,12 @@ import kotlinx.coroutines.flow.first
 /**
  * Traces the body over the camera picture. The limbs doing the work are lime and light up on
  * the way to full depth, the rest is a thin white line, and a part that needs fixing is amber.
+ *
+ * @param frame read while drawing, so a new frame doesn't recompose anything.
  */
 @Composable
 fun BodyLinesOverlay(
-    frame: PoseFrame?,
+    frame: () -> PoseFrame?,
     mode: ExerciseMode,
     thresholds: RepThresholds,
     issue: FormIssue?,
@@ -60,12 +62,12 @@ fun BodyLinesOverlay(
 
     LaunchedEffect(lines) {
         while (true) {
-            var taken = snapshotFlow { latest }.first { it != null }
+            var taken = snapshotFlow { latest() }.first { it != null }
             taken?.let(lines::setTarget)
             var lastNanos = withFrameNanos { it }
             var moving = true
-            while (moving || latest !== taken) {
-                val next = latest
+            while (moving || latest() !== taken) {
+                val next = latest()
                 if (next !== taken) {
                     taken = next
                     next?.let(lines::setTarget)
@@ -77,7 +79,7 @@ fun BodyLinesOverlay(
                 }
             }
             // Nothing moves any more, so stop redrawing until the camera sends something new.
-            snapshotFlow { latest }.first { it !== taken }
+            snapshotFlow { latest() }.first { it !== taken }
         }
     }
 
@@ -97,7 +99,7 @@ fun BodyLinesOverlay(
     Canvas(modifier) {
         // Reading this here redraws the lines without recomposing anything.
         if (drawnAt == 0L || shown == 0f) return@Canvas
-        val f = latest ?: return@Canvas
+        val f = latest() ?: return@Canvas
         val place = FillCenter(f.cropRect, f.isFrontCamera, size)
 
         fun at(type: Int): Offset = lines.joint(type).let { place.toView(it.x, it.y) }

@@ -27,7 +27,7 @@ class GestureDetectorTest {
         return OneHand("Right", score, points)
     }
 
-    private fun frame(vararg hands: OneHand) = HandFrame(480, 640, Rect(), 0, true, 0L, hands.toList())
+    private fun frame(vararg hands: OneHand) = HandFrame(480, 640, Rect(), true, 0L, hands.toList())
     private fun detect(vararg hands: OneHand) = GestureDetector.detect(frame(*hands))
 
     @Test

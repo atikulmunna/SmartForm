@@ -85,7 +85,7 @@ data class GuidePage(
     val index: Int,
     val count: Int,
     val withHands: Boolean,
-    val hold: Float = 0f,
+    val hold: () -> Float = { 0f },
     val managed: Boolean = false
 ) {
     val isLast get() = index == count - 1
@@ -198,7 +198,8 @@ private fun Tip(text: String) {
 /** The camera is running behind the card, so a gesture can be practised, or used to go on, right here. */
 @Composable
 private fun HoldHint(page: GuidePage) {
-    val holding = page.hold >= 0.15f
+    val hold = page.hold()
+    val holding = hold >= 0.15f
     val color by animateColorAsState(if (holding || page.managed) NeonLime else InkMuted, label = "hint")
     Row(
         Modifier.padding(top = 12.dp).heightIn(min = 28.dp),
@@ -206,7 +207,7 @@ private fun HoldHint(page: GuidePage) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            val fill by animateFloatAsState(if (page.managed) 1f else page.hold, tween(80), label = "hold")
+            val fill by animateFloatAsState(if (page.managed) 1f else hold, tween(80), label = "hold")
             Canvas(Modifier.size(22.dp)) {
                 val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
                 drawCircle(Charcoal600, size.minDimension / 2, style = stroke)

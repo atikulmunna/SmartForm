@@ -8,7 +8,6 @@ data class HandFrame(
     val imageWidth: Int,
     val imageHeight: Int,
     val cropRect: Rect,
-    val rotationDegrees: Int,
     val isFrontCamera: Boolean,
     val timestampMs: Long,
     val hands: List<OneHand>

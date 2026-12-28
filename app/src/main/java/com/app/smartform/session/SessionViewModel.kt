@@ -36,15 +36,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** Immutable snapshot the workout UI renders from. */
+/**
+ * Immutable snapshot the workout UI renders from. Only holds what changes now and then: every
+ * change redraws the whole screen. What changes with every camera frame is in [LiveFrame].
+ */
 data class SessionUiState(
     val mode: ExerciseMode = ExerciseMode.CURL,
     val modeName: String = "Curl",
-    val poseFrame: PoseFrame? = null,
     val isRunning: Boolean = false,
     val reps: Int = 0,
     val phase: String = "IDLE",
-    val angle: Double? = null,
     val posture: PostureFeedback = PostureFeedback("Detecting...", "Hold still for a moment", 0),
     val formOk: Boolean = false,
     val effectiveRunning: Boolean = false,
@@ -56,7 +57,13 @@ data class SessionUiState(
     val sessionGood: Int = 0,
     val sessionShallow: Int = 0,
     val sessionFast: Int = 0,
-    val repDebug: String = "",
+)
+
+/** What the last camera frame showed. Read it as late as possible, best while drawing. */
+data class LiveFrame(
+    val pose: PoseFrame? = null,
+    val angle: Double? = null,
+    val repDebug: String = ""
 )
 
 /** A short message about something that just finished. */
@@ -95,6 +102,9 @@ class SessionViewModel(
 
     private val _uiState = mutableStateOf(SessionUiState())
     val uiState: State<SessionUiState> = _uiState
+
+    private val _live = mutableStateOf(LiveFrame())
+    val live: State<LiveFrame> = _live
 
     /** Null unless a calibration is under way. */
     private val _calib = mutableStateOf<CalibrationProgress?>(null)
@@ -173,14 +183,13 @@ class SessionViewModel(
         calibration?.addFrame(engine.primaryAngle(mode, frame), out.posture, frameMs)
         val stats = engine.stats()
 
+        _live.value = LiveFrame(frame, out.rep.angle, out.rep.debug)
         _uiState.value = SessionUiState(
             mode = mode,
             modeName = modeName(mode),
-            poseFrame = frame,
             isRunning = running,
             reps = out.rep.reps,
             phase = out.rep.phase,
-            angle = out.rep.angle,
             posture = out.posture,
             formOk = out.formOk,
             effectiveRunning = out.effectiveRunning,
@@ -191,13 +200,12 @@ class SessionViewModel(
             sessionGood = stats.good,
             sessionShallow = stats.shallow,
             sessionFast = stats.fast,
-            repDebug = out.rep.debug,
         )
     }
 
-    /** May be called from any thread (background analyzer). Null frames are ignored. */
-    fun submitHandFrame(frame: HandFrame?) {
-        if (frame != null) _handFrame.value = frame
+    /** May be called from any thread (background analyzer). */
+    fun submitHandFrame(frame: HandFrame) {
+        _handFrame.value = frame
     }
 
     // ---- Session controls ------------------------------------------------------
@@ -252,19 +260,18 @@ class SessionViewModel(
         engine.reset()
         recorder?.reset()
         val mode = currentMode()
+        _live.value = _live.value.copy(angle = null, repDebug = "")
         _uiState.value = _uiState.value.copy(
             mode = mode,
             modeName = modeName(mode),
             reps = 0,
             phase = "IDLE",
-            angle = null,
             lastQuality = null,
             justFinished = null,
             avgScore = 0,
             sessionGood = 0,
             sessionShallow = 0,
             sessionFast = 0,
-            repDebug = "",
             thresholds = thresholdsFor(mode),
         )
     }

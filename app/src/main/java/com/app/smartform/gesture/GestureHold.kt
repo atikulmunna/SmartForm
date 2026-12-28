@@ -7,6 +7,7 @@ class GestureHold {
 
     private var held: Gesture = Gesture.None
     private var heldSinceMs = 0L
+    private var lastUpdateMs = 0L
     private var lastActionMs: Long? = null
     private var lastTouchMs: Long? = null
 
@@ -23,11 +24,13 @@ class GestureHold {
     fun update(gesture: Gesture, nowMs: Long): Action? {
         val coolingDown = lastActionMs?.let { nowMs - it < COOLDOWN_MS } ?: false ||
             lastTouchMs?.let { nowMs - it < AFTER_TOUCH_MS } ?: false
+        val wasAway = nowMs - lastUpdateMs > MAX_GAP_MS
+        lastUpdateMs = nowMs
         if (coolingDown || gesture == Gesture.None) {
             held = Gesture.None
             return null
         }
-        if (gesture != held) {
+        if (gesture != held || wasAway) {
             held = gesture
             heldSinceMs = nowMs
             return null
@@ -54,6 +57,9 @@ class GestureHold {
 
         /** After an action, so lowering the hand can't trigger another one. */
         const val COOLDOWN_MS = 1100L
+
+        /** Nobody knows what the hand did in a longer time without looking at it. */
+        const val MAX_GAP_MS = 600L
 
         /** Long enough to take the hand away from the phone. */
         const val AFTER_TOUCH_MS = 1500L

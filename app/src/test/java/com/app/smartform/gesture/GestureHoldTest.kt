@@ -66,6 +66,15 @@ class GestureHoldTest {
     }
 
     @Test
+    fun handThatWasNotSeenForAWhile_startsAgain() {
+        hold.update(Gesture.Pinch, 1_000)
+        assertEquals("a glance now and then is enough", null, hold.update(Gesture.Pinch, 1_500))
+        assertEquals("seen again after a gap", null, hold.update(Gesture.Pinch, 2_500))
+        assertEquals(null, hold.update(Gesture.Pinch, 3_000))
+        assertEquals(Action.PINCH, hold.update(Gesture.Pinch, 3_500))
+    }
+
+    @Test
     fun tappingHand_isNotAPinch() {
         // The hand looks like a pinch before, while and after it taps Start.
         assertEquals(emptyList<Action>(), show(Gesture.Pinch, 900))

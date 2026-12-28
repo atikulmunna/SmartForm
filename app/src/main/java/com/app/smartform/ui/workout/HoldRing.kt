@@ -15,10 +15,18 @@ import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.ui.theme.NeonLime
 
-/** A ring around the hand that fills while a gesture is held, so it's clear how long to hold. */
+/** The gesture being held, how much of the hold is done from 0 to 1, and where the hand is. */
+data class HeldGesture(val gesture: Gesture = Gesture.None, val progress: Float = 0f, val frame: HandFrame? = null)
+
+/**
+ * A ring around the hand that fills while a gesture is held, so it's clear how long to hold.
+ *
+ * @param held read while drawing, so a moving hand doesn't recompose anything.
+ */
 @Composable
-fun HoldRing(frame: HandFrame?, gesture: Gesture, progress: Float, modifier: Modifier = Modifier) {
+fun HoldRing(held: () -> HeldGesture, modifier: Modifier = Modifier) {
     Canvas(modifier) {
+        val (gesture, progress, frame) = held()
         // A gesture seen for a moment is usually a misread.
         if (frame == null || gesture == Gesture.None || progress < 0.15f) return@Canvas
         val points = GestureDetector.activeHand(frame)?.landmarks ?: return@Canvas

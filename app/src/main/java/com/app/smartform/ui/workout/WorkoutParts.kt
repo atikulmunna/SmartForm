@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import com.app.smartform.BuildConfig
 import com.app.smartform.camera.CameraProblem
 import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.session.LiveFrame
 import com.app.smartform.session.SessionUiState
 import com.app.smartform.settings.Settings
 import com.app.smartform.ui.DebugPanel
@@ -221,9 +222,9 @@ fun repCount(reps: Int) = if (reps == 1) "1 rep" else "$reps reps"
 
 /** How deep this rep is right now. Full at the target, and it lights up there. */
 @Composable
-fun DepthBar(depth: Float, fillsUp: Boolean, modifier: Modifier = Modifier) {
+fun DepthBar(depth: () -> Float, fillsUp: Boolean, modifier: Modifier = Modifier) {
     val shown by animateFloatAsState(
-        depth.coerceIn(0f, 1f),
+        depth().coerceIn(0f, 1f),
         spring(stiffness = Spring.StiffnessMedium),
         label = "depth"
     )
@@ -453,6 +454,7 @@ fun RecordingMark(modifier: Modifier) {
 @Composable
 fun OptionsSheet(
     ui: SessionUiState,
+    live: () -> LiveFrame,
     settings: Settings,
     isCalibrated: Boolean,
     onSettings: (Settings) -> Unit,
@@ -470,6 +472,7 @@ fun OptionsSheet(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         if (BuildConfig.DEBUG && showDebug) {
+            val frame = live()
             DebugPanel(
                 modeName = ui.modeName,
                 isRunning = ui.isRunning,
@@ -477,7 +480,7 @@ fun OptionsSheet(
                 effectiveRunning = ui.effectiveRunning,
                 reps = ui.reps,
                 phase = ui.phase,
-                angle = ui.angle,
+                angle = frame.angle,
                 thresholds = ui.thresholds,
                 avgScore = ui.avgScore,
                 sessionGood = ui.sessionGood,
@@ -486,7 +489,7 @@ fun OptionsSheet(
                 feedbackStatus = ui.posture.status,
                 feedbackScore = ui.posture.score,
                 feedbackDetails = ui.posture.details,
-                repDebug = ui.repDebug,
+                repDebug = frame.repDebug,
                 lastQuality = ui.lastQuality
             )
             return@ModalBottomSheet

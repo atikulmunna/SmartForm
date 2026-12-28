@@ -123,7 +123,9 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Keep `app/build/outputs/mapping` for every release so crash reports stay readable.
   Done when: it's live on Uptodown, and one real set of each exercise counts right on a phone.
 
-### Release 1.1.1: found with the first real sets
+### Found with the first real sets
+
+There is no separate 1.1.1. These go out with 2.0, together with everything below.
 
 - [~] **1.18 Walking to and from the phone counts as squats or curls**
   A movement now only counts if the body stays the same size in the picture. In a squat the hips
@@ -197,13 +199,18 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   Full squats seen from about 30° off-centre are called shallow (covered by a `knownBug` test).
   Decision: switch only if it is at least as accurate on the 2.1 recordings.
 
-- [ ] **2.3 One camera analysis stream for both models**
-  Preview plus two analysis streams isn't guaranteed on lower-tier cameras.
-  Run hand tracking less often during a set. Avoid a new bitmap for every frame.
+- [~] **2.3 One camera analysis stream for both models**
+  Preview plus two analysis streams isn't guaranteed on lower-tier cameras, and phones that refused
+  lost their gestures. Now both models share one stream, which every phone can run. Hands are
+  searched about 8 times a second while waiting and 4 times during a set, and closely as soon as a
+  gesture shows up. The hand picture reuses its memory.
+  Measured on a Galaxy S23+, together with 2.4: from 294% to 211% of one core while waiting, and from
+  319% to 223% during a set. Hands are read the same as before, to within 0.6 pixels.
+  Done when: pinch and palm work on a real phone.
 
-- [ ] **2.4 Redraw less**
-  Separate per-frame state (skeleton) from per-rep state (counts, charts).
-  Done when: stats and charts only recompose when a rep is added. Measure before and after.
+- [x] **2.4 Redraw less**
+  What changes with every camera frame (skeleton, angle, hand) is separate from what changes now and
+  then, and is only read while drawing. The main thread went from 24% to 12% of one core.
 
 - [ ] **2.5 Exercises as data**
   Replace the `when (mode)` branches with one definition per exercise, and verdict text with an enum.

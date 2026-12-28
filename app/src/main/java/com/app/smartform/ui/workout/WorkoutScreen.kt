@@ -31,12 +31,13 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,8 @@ import com.app.smartform.gesture.Gesture
 import com.app.smartform.gesture.GestureDetector
 import com.app.smartform.gesture.GestureHold
 import com.app.smartform.guide.Guide
+import com.app.smartform.hand.HandFrame
+import com.app.smartform.hand.HandPace
 import com.app.smartform.reps.CalibrationProfile
 import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.session.SessionUiState
@@ -71,6 +74,7 @@ import com.app.smartform.ui.beep
 import com.app.smartform.ui.summary.SummaryScreen
 import com.app.smartform.ui.theme.Charcoal900
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 
 /** What the screen is for right now. Decides which few things are on it. */
 private enum class Stage { READY, LIVE, PAUSED, CALIBRATING, NO_CAMERA }
@@ -85,7 +89,6 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
     val ui by vm.uiState
     val calib by vm.calib
     val notice by vm.notice
-    val handFrame by vm.handFrame.collectAsState()
     val confirmStartOver by vm.confirmStartOver
     val summary by vm.summary
     val unsavedSet by vm.unsavedSet
@@ -141,15 +144,21 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
 
     // ---- Gestures: detect -> hold -> ViewModel ----
     val gestureHold = remember { GestureHold() }
-    var heldGesture by remember { mutableStateOf<Gesture>(Gesture.None) }
-    var holdProgress by remember { mutableFloatStateOf(0f) }
+    var held by remember { mutableStateOf(HeldGesture()) }
     var palmRefused by remember { mutableStateOf(false) }
-    val gesturesOn = !launching && nothingOpen && calib == null && !guideManaged
-    val freshHandFrame = handFrame?.takeIf { SystemClock.uptimeMillis() - it.timestampMs < HAND_FRESH_MS }
+    val gesturesOn = !launching && nothingOpen && calib == null && cameraProblem == null && !guideManaged
+    val handPace = remember { HandPace() }
+    SideEffect {
+        handPace.need = when {
+            !gesturesOn -> HandPace.Need.NONE
+            stage == Stage.LIVE -> HandPace.Need.IN_SET
+            else -> HandPace.Need.WAITING
+        }
+    }
 
-    LaunchedEffect(freshHandFrame?.timestampMs, gesturesOn, guide) {
+    val onHands by rememberUpdatedState<(HandFrame) -> Unit> { frame ->
         val nowMs = SystemClock.uptimeMillis()
-        val seen = GestureDetector.detect(freshHandFrame)
+        val seen = GestureDetector.detect(frame)
         val ignored = when {
             !gesturesOn -> true
             // A gesture page waits for its own gesture. On an exercise page a pinch means "Got it".
@@ -166,8 +175,12 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
             action == GestureHold.Action.PINCH -> vm.toggleRunning()
             else -> palmRefused = !vm.cycleMode()
         }
-        heldGesture = gesture
-        holdProgress = gestureHold.progress(nowMs)
+        val progress = gestureHold.progress(nowMs)
+        held = if (progress > 0f) HeldGesture(gesture, progress, frame) else HeldGesture()
+    }
+    LaunchedEffect(gesturesOn) {
+        held = HeldGesture() // no more frames arrive to end a hold that was under way
+        if (gesturesOn) vm.handFrame.drop(1).collect { frame -> frame?.let(onHands) }
     }
 
     // ---- Messages ----
@@ -209,6 +222,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
             }
     ) {
         CameraPreview(
+            handPace = handPace,
             modifier = Modifier.fillMaxSize(),
             active = summary == null,
             attempt = cameraAttempt,
@@ -217,7 +231,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
             onStatus = { cameraStatus = it }
         )
         BodyLinesOverlay(
-            frame = ui.poseFrame,
+            frame = { vm.live.value.pose },
             mode = ui.mode,
             thresholds = ui.thresholds,
             issue = ui.posture.issue,
@@ -225,12 +239,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
             visible = settings.bodyLines && stage != Stage.PAUSED && stage != Stage.NO_CAMERA,
             modifier = Modifier.fillMaxSize()
         )
-        HoldRing(
-            frame = freshHandFrame,
-            gesture = heldGesture,
-            progress = holdProgress,
-            modifier = Modifier.fillMaxSize()
-        )
+        HoldRing(held = { held }, modifier = Modifier.fillMaxSize())
         Shade(
             dim = when (stage) {
                 Stage.PAUSED -> 0.4f
@@ -301,7 +310,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
                     .height(minOf(300.dp, maxHeight * 0.42f))
             ) {
                 DepthBar(
-                    depth = ui.angle?.let { ui.thresholds.depthOf(it).toFloat() } ?: 0f,
+                    depth = { vm.live.value.angle?.let { ui.thresholds.depthOf(it).toFloat() } ?: 0f },
                     fillsUp = ui.mode == ExerciseMode.CURL
                 )
             }
@@ -336,6 +345,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
         if (showOptions) {
             OptionsSheet(
                 ui = ui,
+                live = { vm.live.value },
                 settings = settings,
                 isCalibrated = ui.isCalibrated,
                 onSettings = vm::changeSettings,
@@ -374,7 +384,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
 
         GuideCard(
             page = guide?.let {
-                GuidePage(it, guideIndex, guides.size, withHands, hold = holdProgress, managed = guideManaged)
+                GuidePage(it, guideIndex, guides.size, withHands, hold = { held.progress }, managed = guideManaged)
             },
             onNext = nextGuide,
             onClose = closeGuides
@@ -398,8 +408,6 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
         }
     }
 }
-
-private const val HAND_FRESH_MS = 250L
 
 private val SessionUiState.isCalibrated: Boolean
     get() = thresholds != CalibrationProfile().forMode(mode)
