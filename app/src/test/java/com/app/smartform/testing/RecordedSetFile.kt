@@ -24,12 +24,16 @@ class RecordedSetFile(
 ) {
     class Moment(val timeMs: Long, val running: Boolean, val frame: PoseFrame)
 
-    /** Plays the set through the real [SessionEngine], at the speed it was recorded. */
-    fun replay(): SessionStats {
+    /**
+     * Plays the set through the real [SessionEngine], at the speed it was recorded.
+     *
+     * @param every keeps only one in this many frames, like a slower phone, starting at [first].
+     */
+    fun replay(every: Int = 1, first: Int = 0): SessionStats {
         var clockMs = 0L
         val engine = SessionEngine { clockMs }
         val profile = CalibrationProfile().with(mode, thresholds)
-        for (m in moments) {
+        for (m in moments.drop(first).chunked(every) { it.first() }) {
             clockMs = START_MS + m.timeMs
             engine.onFrame(m.frame, mode, m.running, profile)
         }

@@ -84,6 +84,19 @@ class SessionEngineTest {
     }
 
     @Test
+    fun squats_areNeverMistakenForWalking() {
+        val missed = mutableListOf<String>()
+        for (yaw in listOf(0.0, 20.0, 45.0, 90.0)) for (height in listOf(0.05, 0.5, 1.2)) for (distance in listOf(1.8, 3.2)) {
+            for (seconds in listOf(1.2, 2.0, 3.0, 6.0)) {
+                val camera = SimCamera(yaw, 5.0, height, distance, noisePx = 2.0)
+                val reps = SimulatedWorkout(SQUAT).reps(5, seconds) { d, _ -> camera.view(squatBody(d)) }.stats.reps
+                if (reps != 5) missed += "$yaw degrees, phone at ${height}m, ${distance}m away, ${seconds}s: $reps"
+            }
+        }
+        assertTrue(missed.joinToString("\n", prefix = "\n"), missed.isEmpty())
+    }
+
+    @Test
     fun walkingToThePhoneAndBack_neverCounts() {
         for (mode in listOf(SQUAT, CURL)) for (yaw in listOf(0.0, 30.0, 60.0)) for (speed in listOf(0.6, 1.0)) {
             val camera = SimCamera(yawDeg = yaw, distanceM = 3.0, noisePx = 2.0)
