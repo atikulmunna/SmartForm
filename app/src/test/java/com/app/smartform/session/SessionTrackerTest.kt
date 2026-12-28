@@ -1,14 +1,14 @@
 package com.app.smartform.session
 
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepThresholds
+import com.app.smartform.reps.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SessionTrackerTest {
 
-    // Squat-style depth model (down < up).
-    private val t = RepThresholds(downThresh = 100.0, upThresh = 160.0)
+    private val t = RepThresholds(straight = 160.0, bent = 100.0)
 
     @Test
     fun freshTracker_isEmpty() {
@@ -27,7 +27,7 @@ class SessionTrackerTest {
 
         assertEquals(1, s.reps)
         assertEquals(1, s.good)
-        assertEquals("EXCELLENT", s.lastQuality?.verdict)
+        assertEquals(Verdict.PERFECT, s.lastQuality?.verdict)
         assertEquals(1, s.timeline.size)
     }
 
@@ -36,7 +36,7 @@ class SessionTrackerTest {
         val s = SessionTracker()
         s.addRep(ExerciseMode.SQUAT, minAngle = 150.0, thresholds = t, tempoMs = 3000L) // (160-150)/60 = 16%
         assertEquals(1, s.shallow)
-        assertEquals("SHALLOW", s.lastQuality?.verdict)
+        assertEquals(Verdict.SHALLOW, s.lastQuality?.verdict)
     }
 
     @Test
@@ -44,7 +44,7 @@ class SessionTrackerTest {
         val s = SessionTracker()
         s.addRep(ExerciseMode.SQUAT, minAngle = 100.0, thresholds = t, tempoMs = 500L) // below squat minimum tempo
         assertEquals(1, s.fast)
-        assertEquals("TOO FAST", s.lastQuality?.verdict)
+        assertEquals(Verdict.TOO_FAST, s.lastQuality?.verdict)
     }
 
     @Test
@@ -61,7 +61,7 @@ class SessionTrackerTest {
         s.addRep(ExerciseMode.SQUAT, minAngle = 150.0, thresholds = t, tempoMs = 3000L)
         repeat(99) { s.addRep(ExerciseMode.SQUAT, minAngle = 100.0, thresholds = t, tempoMs = 3000L) }
         assertEquals(100, s.timeline.size)
-        assertEquals("SHALLOW", s.timeline.first().verdict)
+        assertEquals(Verdict.SHALLOW, s.timeline.first().verdict)
     }
 
     @Test
@@ -70,7 +70,7 @@ class SessionTrackerTest {
         s.addRep(ExerciseMode.SQUAT, minAngle = 130.0, thresholds = t, tempoMs = 500L)
         s.addRep(ExerciseMode.SQUAT, minAngle = 130.0, thresholds = t, tempoMs = 3000L)
         s.addRep(ExerciseMode.SQUAT, minAngle = 100.0, thresholds = t, tempoMs = 3000L)
-        assertEquals("TOO FAST + SHALLOW", s.timeline.first().verdict)
+        assertEquals(Verdict.TOO_FAST_AND_SHALLOW, s.timeline.first().verdict)
         assertEquals(listOf(1, 1, 1), listOf(s.good, s.shallow, s.fast))
         assertEquals(s.reps, s.good + s.shallow + s.fast)
     }

@@ -1,7 +1,7 @@
 package com.app.smartform.record
 
 import com.app.smartform.pose.PoseFrame
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepThresholds
 import com.google.mlkit.vision.pose.PoseLandmark
 import java.util.Locale
@@ -41,7 +41,7 @@ class RecordedSet(
         appendLine("angle ${angle.name}")
         appendLine("reps $reps")
         appendLine("counted $counted")
-        appendLine("range ${thresholds.downThresh} ${thresholds.upThresh}")
+        appendLine("range ${thresholds.straight} ${thresholds.bent}")
         appendLine("picture $width $height")
         appendLine("joints ${JOINTS.joinToString(" ")}")
         for (m in moments) {

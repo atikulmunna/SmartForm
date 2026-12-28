@@ -2,8 +2,9 @@ package com.app.smartform.ui.workout
 
 import com.app.smartform.pose.FormIssue
 import com.app.smartform.pose.PostureFeedback
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepQuality
+import com.app.smartform.reps.Verdict
 
 enum class CueTone { PLAIN, GOOD, FIX }
 
@@ -14,12 +15,12 @@ data class Cue(val text: String, val tone: CueTone)
 fun cueDuringSet(posture: PostureFeedback, lastRep: RepQuality?, mode: ExerciseMode): Cue? {
     posture.issue?.let { return Cue(fixText(it), CueTone.FIX) }
     return when (lastRep?.verdict) {
-        "EXCELLENT" -> Cue("Perfect", CueTone.GOOD)
-        "GOOD" -> Cue("Good", CueTone.GOOD)
+        Verdict.PERFECT -> Cue("Perfect", CueTone.GOOD)
+        Verdict.GOOD -> Cue("Good", CueTone.GOOD)
         // One thing at a time: a slower rep usually gets deeper by itself.
-        "TOO FAST", "TOO FAST + SHALLOW" -> Cue("Slow down", CueTone.FIX)
-        "SHALLOW" -> Cue(if (mode == ExerciseMode.CURL) "Curl higher" else "Go lower", CueTone.FIX)
-        else -> null
+        Verdict.TOO_FAST, Verdict.TOO_FAST_AND_SHALLOW -> Cue("Slow down", CueTone.FIX)
+        Verdict.SHALLOW -> Cue(mode.words.deeper, CueTone.FIX)
+        null -> null
     }
 }
 
@@ -36,7 +37,7 @@ fun startHint(posture: PostureFeedback, withHands: Boolean): String {
 
 /** Smaller print under [startHint], or null if there is nothing to add. */
 fun startNote(mode: ExerciseMode, withHands: Boolean): String? = listOfNotNull(
-    "Place your phone beside you, so it sees you side-on.".takeIf { mode == ExerciseMode.PUSHUP },
+    mode.words.startNote,
     "Hand gestures aren't available right now.".takeIf { !withHands }
 ).joinToString("\n").ifEmpty { null }
 

@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,8 +62,7 @@ import com.app.smartform.gesture.GestureHold
 import com.app.smartform.guide.Guide
 import com.app.smartform.hand.HandFrame
 import com.app.smartform.hand.HandPace
-import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.session.SessionUiState
 import com.app.smartform.session.SessionViewModel
 import com.app.smartform.settings.Settings
@@ -112,7 +112,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
 
     // ---- Guides: the "how to" card ----
     val seenGuides by vm.seenGuides.collectAsState()
-    var guides by rememberSaveable { mutableStateOf(emptyList<Guide>()) }
+    var guides by rememberSaveable(stateSaver = GuidesSaver) { mutableStateOf(emptyList<Guide>()) }
     var guideIndex by rememberSaveable { mutableIntStateOf(0) }
     var guideManaged by remember { mutableStateOf(false) }
     val guide = guides.getOrNull(guideIndex)
@@ -311,7 +311,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
             ) {
                 DepthBar(
                     depth = { vm.live.value.angle?.let { ui.thresholds.depthOf(it).toFloat() } ?: 0f },
-                    fillsUp = ui.mode == ExerciseMode.CURL
+                    fillsUp = ui.mode.bendsUpwards
                 )
             }
 
@@ -364,7 +364,7 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
         }
         if (showCalibrate) {
             CalibrationDialog(
-                modeName = ui.modeName,
+                modeName = ui.mode.title,
                 isCalibrated = ui.isCalibrated,
                 sounds = settings.sounds,
                 onStart = {
@@ -410,7 +410,12 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
 }
 
 private val SessionUiState.isCalibrated: Boolean
-    get() = thresholds != CalibrationProfile().forMode(mode)
+    get() = thresholds != mode.defaultRange
+
+private val GuidesSaver = listSaver<List<Guide>, String>(
+    save = { guides -> guides.map { it.key } },
+    restore = { keys -> keys.mapNotNull(Guide::withKey) }
+)
 
 /** The top left corner: the rep count when there is one, and one line of text. */
 @Composable

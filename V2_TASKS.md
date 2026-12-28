@@ -212,9 +212,12 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   What changes with every camera frame (skeleton, angle, hand) is separate from what changes now and
   then, and is only read while drawing. The main thread went from 24% to 12% of one core.
 
-- [ ] **2.5 Exercises as data**
-  Replace the `when (mode)` branches with one definition per exercise, and verdict text with an enum.
-  Done when: adding an exercise touches one file plus its tests.
+- [x] **2.5 Exercises as data**
+  `exercise/ExerciseMode.kt` holds everything about each exercise: what bends, range, tempo, form
+  rules, how to tell it from walking, words and guide. Adding one touches that file, its guide
+  pictures and its tests. Verdicts are an enum. Replaying all recorded sets gives the same counts,
+  angles and scores on every frame as before.
+  Still assumed: every exercise starts straight, bends, and straightens. An overhead press starts bent.
 
 - [ ] **2.6 Split up `MainActivity.kt` and add navigation**
   Home, Workout, Summary, History, Settings. N1 already split the file; navigation is left.

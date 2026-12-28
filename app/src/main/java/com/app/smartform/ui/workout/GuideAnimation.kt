@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.smartform.gesture.Gesture
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.guide.Guide
 import com.app.smartform.ui.theme.Charcoal600
 import com.app.smartform.ui.theme.Charcoal800
@@ -169,7 +170,7 @@ private fun Outcome(gesture: Gesture, timesDone: Int) {
                 )
             }
         } else {
-            Text(EXERCISES[done % EXERCISES.size].second, color = NeonLime, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(ExerciseMode.entries.let { it[done % it.size] }.title, color = NeonLime, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

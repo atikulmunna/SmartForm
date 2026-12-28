@@ -1,10 +1,10 @@
 package com.app.smartform.record
 
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.ExerciseMode.CURL
-import com.app.smartform.reps.ExerciseMode.PUSHUP
-import com.app.smartform.reps.ExerciseMode.SQUAT
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode.CURL
+import com.app.smartform.exercise.ExerciseMode.PUSHUP
+import com.app.smartform.exercise.ExerciseMode.SQUAT
 import com.app.smartform.testing.RecordedSetFile
 import com.app.smartform.testing.SimCamera
 import com.app.smartform.testing.SimulatedWorkout
@@ -58,7 +58,7 @@ class SetRecorderTest {
         assertEquals(CameraAngle.ANGLED, set.angle)
         assertEquals(5, set.reps)
         assertEquals(4, set.counted)
-        assertEquals(CalibrationProfile().curl, set.thresholds)
+        assertEquals(CURL.defaultRange, set.thresholds)
     }
 
     // ---- What is kept ----------------------------------------------------------------------

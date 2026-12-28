@@ -1,6 +1,6 @@
 package com.app.smartform.ui.summary
 
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepQualityEvaluator
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.ui.workout.CueTone
@@ -9,7 +9,7 @@ import org.junit.Test
 
 class AdviceTest {
 
-    private val thresholds = RepThresholds(downThresh = 100.0, upThresh = 160.0)
+    private val thresholds = RepThresholds(straight = 160.0, bent = 100.0)
 
     /** One letter per rep: p perfect, g good, s shallow, f too fast, b both. */
     private fun set(letters: String) = letters.map { c ->

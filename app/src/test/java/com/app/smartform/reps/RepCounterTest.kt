@@ -1,12 +1,13 @@
 package com.app.smartform.reps
 
+import com.app.smartform.exercise.ExerciseMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RepCounterTest {
 
     // Squat-style thresholds: DOWN = bent (low), UP = extended (high).
-    private val squat = RepThresholds(downThresh = 115.0, upThresh = 165.0)
+    private val squat = RepThresholds(straight = 165.0, bent = 115.0)
 
     private class Clock { var t = 0L }
 

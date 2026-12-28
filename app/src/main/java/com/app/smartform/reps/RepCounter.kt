@@ -1,6 +1,8 @@
 package com.app.smartform.reps
 
 import android.os.SystemClock
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.pose.BodyPart
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PoseMath
 import com.app.smartform.pose.PosePoint
@@ -36,7 +38,8 @@ data class RepResult(
  * arm is back down.
  *
  * Squats and push-ups use both sides averaged together. For curls each arm is followed on its
- * own, so alternating arms count separately, while two arms moving together count once.
+ * own, so alternating arms count separately, while two arms moving together count once. Which it
+ * is, and everything else that differs between exercises, is part of [ExerciseMode].
  *
  * @param now injectable time source (defaults to [SystemClock.uptimeMillis]).
  *            Injecting it lets the rep state machine be unit-tested deterministically.
@@ -72,10 +75,9 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         profile: CalibrationProfile,
         formOk: Boolean = true
     ): RepResult {
-        val angles = when (mode) {
-            ExerciseMode.CURL -> listOf(elbow(frame, true), elbow(frame, false))
-            else -> listOf(currentPrimaryAngle(mode, frame))
-        }
+        val angles =
+            if (mode.eachSideCounts) listOf(sideAngle(mode, frame, true), sideAngle(mode, frame, false))
+            else listOf(currentPrimaryAngle(mode, frame))
         return updateWithAngles(mode, angles, running, profile.forMode(mode), formOk, place(frame))
     }
 
@@ -101,7 +103,7 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         angles.forEachIndexed { i, angle ->
             if (angle == null) return@forEachIndexed
             val done = s.joints[i].update(angle, s.places, nowMs, running, formOk, thresholds)
-            if (done == null || !done.valid || !done.isOnTheSpot(mode)) return@forEachIndexed
+            if (done == null || !done.valid || !done.isOnTheSpot(mode.strayCheck)) return@forEachIndexed
 
             // Two arms curling together are one rep, counted when the first arm finishes.
             val other = 1 - i
@@ -117,8 +119,8 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         }
 
         val visible = angles.indices.filter { angles[it] != null }.map { s.joints[it] }
-        val bentPhase = if (mode == ExerciseMode.CURL) "UP" else "DOWN"
-        val straightPhase = if (mode == ExerciseMode.CURL) "DOWN" else "UP"
+        val bentPhase = if (mode.bendsUpwards) "UP" else "DOWN"
+        val straightPhase = if (mode.bendsUpwards) "DOWN" else "UP"
         return RepResult(
             reps = s.reps,
             phase = when {
@@ -134,30 +136,25 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
         )
     }
 
-    /** The angle calibration measures: the more bent arm for curls, otherwise both sides averaged. */
-    fun currentPrimaryAngle(mode: ExerciseMode, frame: PoseFrame?): Double? {
-        if (frame == null) return null
-        return when (mode) {
-            ExerciseMode.CURL -> moreFlexed(elbow(frame, true), elbow(frame, false))
-            ExerciseMode.SQUAT -> avg(knee(frame, true), knee(frame, false))
-            ExerciseMode.PUSHUP -> avg(elbow(frame, true), elbow(frame, false))
-        }
+    /** The angle calibration measures: the more bent side if each side counts, otherwise both averaged. */
+    fun currentPrimaryAngle(mode: ExerciseMode, frame: PoseFrame): Double? {
+        val right = sideAngle(mode, frame, true)
+        val left = sideAngle(mode, frame, false)
+        return if (mode.eachSideCounts) moreFlexed(right, left) else avg(right, left)
     }
 
-    private fun elbow(f: PoseFrame, right: Boolean): Double? =
-        angle(
-            f,
-            if (right) RIGHT_SHOULDER else LEFT_SHOULDER,
-            if (right) RIGHT_ELBOW else LEFT_ELBOW,
-            if (right) RIGHT_WRIST else LEFT_WRIST
-        )
-
-    private fun knee(f: PoseFrame, right: Boolean): Double? =
-        angle(
+    /** The angle that [mode] bends, on one side of the body. */
+    private fun sideAngle(mode: ExerciseMode, f: PoseFrame, right: Boolean): Double? =
+        if (mode.workingPart == BodyPart.LEGS) angle(
             f,
             if (right) RIGHT_HIP else LEFT_HIP,
             if (right) RIGHT_KNEE else LEFT_KNEE,
             if (right) RIGHT_ANKLE else LEFT_ANKLE
+        ) else angle(
+            f,
+            if (right) RIGHT_SHOULDER else LEFT_SHOULDER,
+            if (right) RIGHT_ELBOW else LEFT_ELBOW,
+            if (right) RIGHT_WRIST else LEFT_WRIST
         )
 
     private fun angle(f: PoseFrame, a: Int, b: Int, c: Int): Double? {
@@ -179,6 +176,18 @@ class RepCounter(private val now: () -> Long = { SystemClock.uptimeMillis() }) {
 
     private fun visible(f: PoseFrame, joint: Int): PosePoint? =
         f.points[joint]?.takeIf { it.inFrameLikelihood >= 0.45f }
+}
+
+/** How to tell a rep from walking to or from the phone, which bends the same joints. */
+enum class StrayCheck {
+    /** The form rules only let a position through that nobody walks in. */
+    NOT_NEEDED,
+
+    /** The person stood still for a second before the rep. */
+    STANDS_STILL_FIRST,
+
+    /** The hips go down as the knees bend. */
+    HIPS_GO_DOWN
 }
 
 /** Remembers where the body was over the last two seconds, smoothed. */
@@ -265,16 +274,15 @@ private class Movement(val startMs: Long, places: PlaceTracker, lastRepEndMs: Lo
      * False if this was walking to or from the phone, or tapping it: that bends the knees and
      * swings the arms as well. Always true if it isn't known where the body was.
      */
-    fun isOnTheSpot(mode: ExerciseMode): Boolean {
+    fun isOnTheSpot(check: StrayCheck): Boolean {
         val start = startPlace ?: return true
         val end = endPlace ?: return true
         val size = maxOf(start.torso, end.torso)
         val sameSize = size <= minOf(start.torso, end.torso) * MAX_SIZE_CHANGE
-        return when (mode) {
-            // The form check only lets push-up position through, and nobody walks in that.
-            ExerciseMode.PUSHUP -> true
-            ExerciseMode.CURL -> sameSize && settled
-            ExerciseMode.SQUAT -> sameSize && size <= MAX_STANDING_TORSO && durationMs >= MIN_SQUAT_MS &&
+        return when (check) {
+            StrayCheck.NOT_NEEDED -> true
+            StrayCheck.STANDS_STILL_FIRST -> sameSize && settled
+            StrayCheck.HIPS_GO_DOWN -> sameSize && size <= MAX_STANDING_TORSO && durationMs >= MIN_SQUAT_MS &&
                 longestGapMs <= MAX_GAP_MS && hipsWentDown(start)
         }
     }

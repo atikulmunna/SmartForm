@@ -1,8 +1,9 @@
 package com.app.smartform.ui.summary
 
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepRating
+import com.app.smartform.reps.Verdict
 import com.app.smartform.ui.workout.CueTone
 
 /** The one thing to take away from a set: a [title] in large print and a sentence or two. */
@@ -12,7 +13,7 @@ fun adviceFor(reps: List<RepQuality>, mode: ExerciseMode): Advice {
     val fast = reps.count { it.rating == RepRating.TOO_FAST }
     val shallow = reps.count { it.rating == RepRating.SHALLOW }
     if (fast + shallow == 0) {
-        val perfect = reps.isNotEmpty() && reps.all { it.verdict == "EXCELLENT" }
+        val perfect = reps.isNotEmpty() && reps.all { it.verdict == Verdict.PERFECT }
         val what = if (reps.size == 1) "rep" else "set"
         return Advice(
             title = if (perfect) "Perfect $what" else "Good $what",
@@ -38,14 +39,9 @@ fun adviceFor(reps: List<RepQuality>, mode: ExerciseMode): Advice {
             tone = CueTone.FIX
         )
     } else {
-        val how = when (mode) {
-            ExerciseMode.SQUAT -> "Sit lower"
-            ExerciseMode.PUSHUP -> "Lower your chest"
-            ExerciseMode.CURL -> "Curl up"
-        }
         Advice(
-            title = if (mode == ExerciseMode.CURL) "Curl higher" else "Go lower",
-            text = "${share(shallow, reps.size)} stopped short. $how until the bar on the screen is full.",
+            title = mode.words.deeper,
+            text = "${share(shallow, reps.size)} stopped short. ${mode.words.howToGoDeeper} until the bar on the screen is full.",
             tone = CueTone.FIX
         )
     }
@@ -69,8 +65,4 @@ private fun share(count: Int, total: Int, one: String = "", many: String = ""): 
 }.trim()
 
 /** "squats", or "squat" for one. */
-fun exerciseNoun(mode: ExerciseMode, count: Int): String = when (mode) {
-    ExerciseMode.SQUAT -> "squat"
-    ExerciseMode.PUSHUP -> "push-up"
-    ExerciseMode.CURL -> "curl"
-} + if (count == 1) "" else "s"
+fun exerciseNoun(mode: ExerciseMode, count: Int): String = mode.title.lowercase() + if (count == 1) "" else "s"

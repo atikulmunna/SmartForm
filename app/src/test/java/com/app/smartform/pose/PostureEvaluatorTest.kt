@@ -1,9 +1,9 @@
 package com.app.smartform.pose
 
-import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.ExerciseMode.CURL
-import com.app.smartform.reps.ExerciseMode.PUSHUP
-import com.app.smartform.reps.ExerciseMode.SQUAT
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode.CURL
+import com.app.smartform.exercise.ExerciseMode.PUSHUP
+import com.app.smartform.exercise.ExerciseMode.SQUAT
 import com.app.smartform.testing.SimCamera
 import com.app.smartform.testing.Vec
 import com.app.smartform.testing.pushupBody

@@ -6,10 +6,10 @@ import com.app.smartform.pose.PostureEvaluator
 import com.app.smartform.pose.PostureFeedback
 import com.app.smartform.pose.part
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.ExerciseMode.CURL
-import com.app.smartform.reps.ExerciseMode.PUSHUP
-import com.app.smartform.reps.ExerciseMode.SQUAT
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode.CURL
+import com.app.smartform.exercise.ExerciseMode.PUSHUP
+import com.app.smartform.exercise.ExerciseMode.SQUAT
 import com.app.smartform.reps.RepQualityEvaluator
 import com.app.smartform.testing.SimCamera
 import com.app.smartform.testing.Vec
@@ -31,9 +31,7 @@ class CueTest {
 
     /** A rep that went to [depth] of the target in [ms]. */
     private fun rep(mode: ExerciseMode, depth: Double, ms: Long = 2_500) = CalibrationProfile().forMode(mode).let {
-        val straight = maxOf(it.downThresh, it.upThresh)
-        val bent = minOf(it.downThresh, it.upThresh)
-        RepQualityEvaluator.evaluate(mode, straight - depth * (straight - bent), it, ms)
+        RepQualityEvaluator.evaluate(mode, it.straight - depth * (it.straight - it.bent), it, ms)
     }
 
     @Test

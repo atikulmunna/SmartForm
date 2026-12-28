@@ -1,17 +1,18 @@
 package com.app.smartform.guide
 
-import com.app.smartform.guide.Guide.CURL
-import com.app.smartform.guide.Guide.PALM
-import com.app.smartform.guide.Guide.PINCH
-import com.app.smartform.guide.Guide.PUSHUP
-import com.app.smartform.guide.Guide.SQUAT
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.guide.Guide.Companion.PALM
+import com.app.smartform.guide.Guide.Companion.PINCH
+import com.app.smartform.exercise.ExerciseMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class GuideTest {
+
+    private val CURL = ExerciseMode.CURL.guide
+    private val SQUAT = ExerciseMode.SQUAT.guide
+    private val PUSHUP = ExerciseMode.PUSHUP.guide
 
     @Test
     fun `the first time teaches both gestures and then the exercise`() {
@@ -77,8 +78,16 @@ class GuideTest {
     }
 
     @Test
+    fun `guides are found again by the key they are saved with`() {
+        // The keys that 1.1.0 saved.
+        assertEquals(listOf("pinch", "palm", "curl", "squat", "pushup"), Guide.all.map { it.key })
+        for (guide in Guide.all) assertEquals(guide, Guide.withKey(guide.key))
+        assertEquals(null, Guide.withKey("something from a newer version"))
+    }
+
+    @Test
     fun `every guide has all its pictures and none are left over`() {
-        for (guide in Guide.entries) {
+        for (guide in Guide.all) {
             val folder = listOf("src/main/assets/guide", "app/src/main/assets/guide").map { File(it, guide.key) }.first { it.exists() }
             val expected = List(guide.motion.frames) { "%02d.webp".format(it) }
             assertEquals(guide.key, expected, folder.list().orEmpty().filter { !it.startsWith(".") }.sorted())
@@ -87,7 +96,7 @@ class GuideTest {
 
     @Test
     fun `no picture is skipped on a 60 Hz screen, so movements look smooth`() {
-        for (guide in Guide.entries) {
+        for (guide in Guide.all) {
             val steps = (0L..guide.motion.loopMs step 16).map { guide.motion.frameAt(it) }.zipWithNext { a, b -> kotlin.math.abs(a - b) }
             assertTrue("${guide.key} jumps ${steps.max()}", steps.max() <= 1)
         }

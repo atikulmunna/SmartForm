@@ -31,8 +31,7 @@ import com.app.smartform.pose.FormIssue
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PoseMath
 import com.app.smartform.pose.part
-import com.app.smartform.pose.workingPart
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.ui.theme.Charcoal900
 import com.app.smartform.ui.theme.NeonLime
@@ -129,8 +128,8 @@ fun BodyLinesOverlay(
             val working = part == mode.workingPart
             for (right in listOf(false, true)) {
                 val (a, b, c) = limb(part, right)
-                // Curls need both arms on screen, since each one is counted.
-                val side = if (working && mode == ExerciseMode.CURL) 1f else lines.sideAlpha(right)
+                // If each side is counted, both have to be on screen.
+                val side = if (working && mode.eachSideCounts) 1f else lines.sideAlpha(right)
                 val upper = alpha(a, b) * side
                 val lower = alpha(b, c) * side
                 val pa = at(a)

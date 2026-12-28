@@ -3,10 +3,10 @@ package com.app.smartform.calibration
 import com.app.smartform.calibration.CalibrationFlow.Outcome
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PostureEvaluator
-import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.ExerciseMode.CURL
-import com.app.smartform.reps.ExerciseMode.PUSHUP
-import com.app.smartform.reps.ExerciseMode.SQUAT
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode.CURL
+import com.app.smartform.exercise.ExerciseMode.PUSHUP
+import com.app.smartform.exercise.ExerciseMode.SQUAT
 import com.app.smartform.reps.RepCounter
 import com.app.smartform.testing.SimCamera
 import com.app.smartform.testing.flatFigure
@@ -48,8 +48,8 @@ class CalibrationFlowTest {
 
     private fun assertCapturedSquat(straight: Double, bent: Double, run: Run) {
         val expected = (Calibrator.calibrate(SQUAT, straight, bent) as CalibrationResult.Usable).thresholds
-        assertEquals(expected.downThresh, run.thresholds.downThresh, 0.1)
-        assertEquals(expected.upThresh, run.thresholds.upThresh, 0.1)
+        assertEquals(expected.straight, run.thresholds.straight, 0.1)
+        assertEquals(expected.bent, run.thresholds.bent, 0.1)
     }
 
     @Test

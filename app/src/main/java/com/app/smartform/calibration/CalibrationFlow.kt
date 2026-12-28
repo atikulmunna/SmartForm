@@ -1,7 +1,7 @@
 package com.app.smartform.calibration
 
 import com.app.smartform.pose.PostureFeedback
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepThresholds
 
 /**

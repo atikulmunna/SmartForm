@@ -1,9 +1,9 @@
 package com.app.smartform.session
 
-import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.ExerciseMode.CURL
-import com.app.smartform.reps.ExerciseMode.PUSHUP
-import com.app.smartform.reps.ExerciseMode.SQUAT
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode.CURL
+import com.app.smartform.exercise.ExerciseMode.PUSHUP
+import com.app.smartform.exercise.ExerciseMode.SQUAT
 import com.app.smartform.testing.SimCamera
 import com.app.smartform.testing.SimulatedWorkout
 import com.app.smartform.testing.Vec
@@ -17,6 +17,7 @@ import com.app.smartform.testing.squatBody
 import com.app.smartform.testing.walkingBody
 import com.google.mlkit.vision.pose.PoseLandmark.LEFT_HIP
 import com.google.mlkit.vision.pose.PoseLandmark.RIGHT_HIP
+import com.app.smartform.reps.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -515,7 +516,7 @@ class SessionEngineTest {
     @Test
     fun tip_showsAfterARep_thenClears() {
         val workout = SimulatedWorkout(SQUAT).reps(1, repSeconds = 0.9) { d, _ -> squatTo(80.0, d) }
-        assertEquals("TOO FAST", workout.lastFrame?.justFinished?.verdict)
+        assertEquals(Verdict.TOO_FAST, workout.lastFrame?.justFinished?.verdict)
         workout.play(4.0) { _, _ -> squatTo(80.0, 0.0) }
         assertEquals(null, workout.lastFrame?.justFinished)
         assertEquals("the rep itself is still recorded", 1, workout.stats.fast)
@@ -526,6 +527,6 @@ class SessionEngineTest {
         val workout = SimulatedWorkout(SQUAT)
         workout.reps(1, repSeconds = 0.9) { d, _ -> squatTo(80.0, d) }
         workout.reps(1, repSeconds = 2.5) { d, _ -> squatTo(80.0, d) }
-        assertEquals("EXCELLENT", workout.lastFrame?.justFinished?.verdict)
+        assertEquals(Verdict.PERFECT, workout.lastFrame?.justFinished?.verdict)
     }
 }

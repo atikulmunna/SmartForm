@@ -21,7 +21,7 @@ import com.app.smartform.record.RecordedSet
 import com.app.smartform.record.RecordingStore
 import com.app.smartform.record.SetRecorder
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.settings.Settings
@@ -41,15 +41,14 @@ import java.io.IOException
  * change redraws the whole screen. What changes with every camera frame is in [LiveFrame].
  */
 data class SessionUiState(
-    val mode: ExerciseMode = ExerciseMode.CURL,
-    val modeName: String = "Curl",
+    val mode: ExerciseMode = ExerciseMode.entries.first(),
     val isRunning: Boolean = false,
     val reps: Int = 0,
     val phase: String = "IDLE",
     val posture: PostureFeedback = PostureFeedback("Detecting...", "Hold still for a moment", 0),
     val formOk: Boolean = false,
     val effectiveRunning: Boolean = false,
-    val thresholds: RepThresholds = CalibrationProfile().curl,
+    val thresholds: RepThresholds = mode.defaultRange,
     val lastQuality: RepQuality? = null,
     /** The last rep, only for a few seconds after it. */
     val justFinished: RepQuality? = null,
@@ -146,7 +145,6 @@ class SessionViewModel(
         val mode = currentMode()
         _uiState.value = _uiState.value.copy(
             mode = mode,
-            modeName = modeName(mode),
             thresholds = thresholdsFor(mode)
         )
         viewModelScope.launch { _seenGuides.value = guideStore.load() + _seenGuides.value.orEmpty() }
@@ -186,7 +184,6 @@ class SessionViewModel(
         _live.value = LiveFrame(frame, out.rep.angle, out.rep.debug)
         _uiState.value = SessionUiState(
             mode = mode,
-            modeName = modeName(mode),
             isRunning = running,
             reps = out.rep.reps,
             phase = out.rep.phase,
@@ -225,13 +222,13 @@ class SessionViewModel(
     /** Moves to the next exercise. Refuses if that would clear reps, and returns false. */
     fun cycleMode(): Boolean {
         if (hasReps) return false
-        switchTo((modeIndex + 1) % 3)
+        switchTo((modeIndex + 1) % ExerciseMode.entries.size)
         return true
     }
 
     /** Selects an exercise. The list is only on screen while there are no reps to lose. */
     fun selectMode(mode: ExerciseMode) {
-        if (mode != currentMode() && !hasReps) switchTo(indexOf(mode))
+        if (mode != currentMode() && !hasReps) switchTo(mode.ordinal)
     }
 
     fun requestStartOver() {
@@ -263,7 +260,6 @@ class SessionViewModel(
         _live.value = _live.value.copy(angle = null, repDebug = "")
         _uiState.value = _uiState.value.copy(
             mode = mode,
-            modeName = modeName(mode),
             reps = 0,
             phase = "IDLE",
             lastQuality = null,
@@ -344,7 +340,7 @@ class SessionViewModel(
             _calib.value = null
             when (outcome) {
                 is CalibrationFlow.Outcome.Done -> {
-                    _notice.value = Notice("${modeName(mode)} calibrated to your range.", success = true)
+                    _notice.value = Notice("${mode.title} calibrated to your range.", success = true)
                     store.saveProfile(profile.with(mode, outcome.thresholds))
                 }
                 CalibrationFlow.Outcome.GaveUp ->
@@ -362,8 +358,8 @@ class SessionViewModel(
     /** Goes back to the default depth for the current exercise only. */
     fun resetCalibration() {
         val mode = currentMode()
-        viewModelScope.launch { store.saveProfile(profile.with(mode, CalibrationProfile().forMode(mode))) }
-        _notice.value = Notice("${modeName(mode)} is back to the default depth.")
+        viewModelScope.launch { store.saveProfile(profile.without(mode)) }
+        _notice.value = Notice("${mode.title} is back to the default depth.")
     }
 
     fun clearNotice() {
@@ -372,23 +368,7 @@ class SessionViewModel(
 
     // ---- Helpers ---------------------------------------------------------------
 
-    fun currentMode(): ExerciseMode = when (modeIndex) {
-        0 -> ExerciseMode.CURL
-        1 -> ExerciseMode.SQUAT
-        else -> ExerciseMode.PUSHUP
-    }
-
-    private fun indexOf(mode: ExerciseMode): Int = when (mode) {
-        ExerciseMode.CURL -> 0
-        ExerciseMode.SQUAT -> 1
-        ExerciseMode.PUSHUP -> 2
-    }
-
-    private fun modeName(mode: ExerciseMode): String = when (mode) {
-        ExerciseMode.CURL -> "Curl"
-        ExerciseMode.SQUAT -> "Squat"
-        ExerciseMode.PUSHUP -> "Push-up"
-    }
+    fun currentMode(): ExerciseMode = ExerciseMode.entries.getOrElse(modeIndex) { ExerciseMode.entries.first() }
 
     private fun thresholdsFor(mode: ExerciseMode): RepThresholds = profile.forMode(mode)
 

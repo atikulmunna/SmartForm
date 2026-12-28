@@ -89,16 +89,15 @@ fun DebugPanel(
             DebugRow("Reps", reps.toString())
             DebugRow("Phase", phase)
             DebugRow("Angle", angle?.let { "${it.toInt()}°" } ?: "none")
-            DebugRow("Thresholds", "DOWN ${thresholds.downThresh.toInt()}° · UP ${thresholds.upThresh.toInt()}°")
+            DebugRow("Thresholds", "${thresholds.straight.toInt()}° straight · ${thresholds.bent.toInt()}° bent")
         }
 
         lastQuality?.let {
             DebugCard("Last rep") {
-                DebugRow("Verdict", it.verdict)
+                DebugRow("Verdict", it.verdict.name)
                 DebugRow("Score", it.score.toString())
                 DebugRow("Depth", "${it.depthPct}%")
                 DebugRow("Tension", "${it.tempoMs} ms")
-                if (it.tips.isNotBlank()) DebugRow("Tip", it.tips)
             }
         }
 

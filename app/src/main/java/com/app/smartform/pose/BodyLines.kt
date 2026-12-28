@@ -1,6 +1,5 @@
 package com.app.smartform.pose
 
-import com.app.smartform.reps.ExerciseMode
 import com.google.mlkit.vision.pose.PoseLandmark
 import kotlin.math.abs
 import kotlin.math.exp
@@ -8,10 +7,6 @@ import kotlin.math.hypot
 
 /** The parts of the body that are drawn as one line each. */
 enum class BodyPart { ARMS, LEGS, SPINE, SHOULDERS, HIPS }
-
-/** The limbs that do the work in this exercise. */
-val ExerciseMode.workingPart: BodyPart
-    get() = if (this == ExerciseMode.SQUAT) BodyPart.LEGS else BodyPart.ARMS
 
 /** The part to mark when something is wrong, or null if it isn't about one part. */
 val FormIssue.part: BodyPart?

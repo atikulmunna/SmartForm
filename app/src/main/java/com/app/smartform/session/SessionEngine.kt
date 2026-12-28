@@ -5,7 +5,7 @@ import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PostureEvaluator
 import com.app.smartform.pose.PostureFeedback
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepCounter
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepResult
@@ -67,7 +67,7 @@ class SessionEngine(private val now: () -> Long = { SystemClock.uptimeMillis() }
     fun stats(): SessionStats = tracker.snapshot()
 
     /** The joint angle that drives counting for [mode], or null if it isn't visible. */
-    fun primaryAngle(mode: ExerciseMode, frame: PoseFrame?): Double? =
+    fun primaryAngle(mode: ExerciseMode, frame: PoseFrame): Double? =
         repCounter.currentPrimaryAngle(mode, frame)
 
     fun reset() {

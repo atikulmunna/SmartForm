@@ -3,7 +3,7 @@ package com.app.smartform.testing
 import com.app.smartform.pose.PoseFrame
 import com.app.smartform.record.SetRecorder
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.session.EngineFrame
 import com.app.smartform.session.SessionEngine
 import com.app.smartform.session.SessionStats

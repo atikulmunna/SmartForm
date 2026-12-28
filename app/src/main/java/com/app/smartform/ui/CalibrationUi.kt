@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.sp
 import com.app.smartform.calibration.CalibrationHint
 import com.app.smartform.calibration.CalibrationProgress
 import com.app.smartform.calibration.CalibrationStep
-import com.app.smartform.reps.ExerciseMode
 import com.app.smartform.ui.theme.NeonLime
 import com.app.smartform.ui.theme.QualityColors
 import com.app.smartform.ui.workout.BigNumber
@@ -71,7 +70,7 @@ fun CalibrationPrompt(progress: CalibrationProgress, compact: Boolean, modifier:
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            poseText(progress.mode, progress.step),
+            progress.mode.words.let { if (progress.step == CalibrationStep.STRAIGHT) it.straightPose else it.bentPose },
             style = OnCamera,
             fontSize = 30.sp,
             lineHeight = 38.sp,
@@ -99,21 +98,10 @@ fun CalibrationControls(onCancel: () -> Unit) {
     PillButton("Cancel", onCancel, primary = false)
 }
 
-private fun poseText(mode: ExerciseMode, step: CalibrationStep): String {
-    val straight = step == CalibrationStep.STRAIGHT
-    return when (mode) {
-        ExerciseMode.SQUAT -> if (straight) "Stand up straight" else "Squat to your lowest point and hold"
-        ExerciseMode.PUSHUP -> if (straight) "Hold the top of a push-up" else "Lower to the bottom and hold"
-        ExerciseMode.CURL -> if (straight) "Let your arms hang straight" else "Curl all the way up and hold"
-    }
-}
-
 private fun hintText(progress: CalibrationProgress): String = when (progress.hint) {
     CalibrationHint.NOT_IN_POSITION -> progress.formIssue ?: "Step back so your whole body is in view"
-    CalibrationHint.NOT_STRAIGHT ->
-        if (progress.mode == ExerciseMode.SQUAT) "Straighten your legs" else "Straighten your arms"
-    CalibrationHint.NOT_FAR_ENOUGH ->
-        if (progress.mode == ExerciseMode.CURL) "Curl further up" else "Go lower"
+    CalibrationHint.NOT_STRAIGHT -> progress.mode.words.notStraight
+    CalibrationHint.NOT_FAR_ENOUGH -> progress.mode.words.deeper
     CalibrationHint.HOLD_STILL, null -> "Hold still"
 }
 

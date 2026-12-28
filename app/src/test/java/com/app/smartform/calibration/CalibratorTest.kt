@@ -1,10 +1,10 @@
 package com.app.smartform.calibration
 
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
-import com.app.smartform.reps.ExerciseMode.CURL
-import com.app.smartform.reps.ExerciseMode.PUSHUP
-import com.app.smartform.reps.ExerciseMode.SQUAT
+import com.app.smartform.exercise.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode.CURL
+import com.app.smartform.exercise.ExerciseMode.PUSHUP
+import com.app.smartform.exercise.ExerciseMode.SQUAT
 import com.app.smartform.reps.RepCounter
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.testing.angleAt
@@ -66,16 +66,15 @@ class CalibratorTest {
 
     @Test
     fun repair_resetsOnlyBrokenThresholds() {
-        val goodCurl = RepThresholds(downThresh = 152.0, upThresh = 63.0)
-        val profile = CalibrationProfile(
-            curl = goodCurl,
-            squat = RepThresholds(downThresh = 160.0, upThresh = 169.75), // 1.0.2, standing twice
-            pushup = RepThresholds(downThresh = 150.0, upThresh = 100.0) // wrong way round
-        )
+        val goodCurl = RepThresholds(straight = 152.0, bent = 63.0)
+        val profile = CalibrationProfile()
+            .with(CURL, goodCurl)
+            .with(SQUAT, RepThresholds(straight = 169.75, bent = 160.0)) // 1.0.2, standing twice
+            .with(PUSHUP, RepThresholds(straight = 100.0, bent = 150.0)) // wrong way round
         val repaired = Calibrator.repair(profile)
         assertEquals(goodCurl, repaired.forMode(CURL))
-        assertEquals(CalibrationProfile().squat, repaired.forMode(SQUAT))
-        assertEquals(CalibrationProfile().pushup, repaired.forMode(PUSHUP))
+        assertEquals(SQUAT.defaultRange, repaired.forMode(SQUAT))
+        assertEquals(PUSHUP.defaultRange, repaired.forMode(PUSHUP))
     }
 
     @Test

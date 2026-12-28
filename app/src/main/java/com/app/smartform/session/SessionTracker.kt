@@ -1,6 +1,6 @@
 package com.app.smartform.session
 
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepQualityEvaluator
 import com.app.smartform.reps.RepRating

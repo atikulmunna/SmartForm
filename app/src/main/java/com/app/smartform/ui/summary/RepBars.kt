@@ -42,7 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepQuality
 import com.app.smartform.reps.RepRating
 import com.app.smartform.ui.theme.InkHigh
@@ -75,7 +75,7 @@ fun RepBars(
 
     Column(modifier) {
         Text(
-            if (mode == ExerciseMode.CURL) "Full curl" else "Full depth",
+            mode.words.fullDepth,
             color = InkMuted,
             fontSize = 14.sp,
             modifier = Modifier.align(Alignment.End)

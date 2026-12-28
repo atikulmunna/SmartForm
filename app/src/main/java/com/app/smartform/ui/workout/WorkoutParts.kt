@@ -90,7 +90,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.app.smartform.BuildConfig
 import com.app.smartform.camera.CameraProblem
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.session.LiveFrame
 import com.app.smartform.session.SessionUiState
 import com.app.smartform.settings.Settings
@@ -348,7 +348,7 @@ private fun ExerciseNames(current: ExerciseMode, onSelect: (ExerciseMode) -> Uni
             .horizontalScroll(rememberScrollState())
             .selectableGroup()
     ) {
-        for ((mode, name) in EXERCISES) {
+        for (mode in ExerciseMode.entries) {
             val selected = mode == current
             Box(
                 Modifier
@@ -359,7 +359,7 @@ private fun ExerciseNames(current: ExerciseMode, onSelect: (ExerciseMode) -> Uni
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = name,
+                    text = mode.title,
                     style = OnCamera,
                     color = if (selected) NeonLime else InkHigh,
                     fontSize = 19.sp,
@@ -370,12 +370,6 @@ private fun ExerciseNames(current: ExerciseMode, onSelect: (ExerciseMode) -> Uni
         }
     }
 }
-
-internal val EXERCISES = listOf(
-    ExerciseMode.CURL to "Curl",
-    ExerciseMode.SQUAT to "Squat",
-    ExerciseMode.PUSHUP to "Push-up"
-)
 
 @Composable
 private fun StartButton(onStart: () -> Unit) {
@@ -474,7 +468,7 @@ fun OptionsSheet(
         if (BuildConfig.DEBUG && showDebug) {
             val frame = live()
             DebugPanel(
-                modeName = ui.modeName,
+                modeName = ui.mode.title,
                 isRunning = ui.isRunning,
                 formOk = ui.formOk,
                 effectiveRunning = ui.effectiveRunning,
@@ -502,7 +496,7 @@ fun OptionsSheet(
                 color = InkHigh,
                 modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp)
             )
-            OptionRow("Calibrate ${ui.modeName.lowercase()}", if (isCalibrated) "Your range" else "Default depth", onCalibrate)
+            OptionRow("Calibrate ${ui.mode.title.lowercase()}", if (isCalibrated) "Your range" else "Default depth", onCalibrate)
             SwitchRow("Body lines", settings.bodyLines) { onSettings(settings.copy(bodyLines = it)) }
             SwitchRow("Sounds", settings.sounds) { onSettings(settings.copy(sounds = it)) }
             if (ui.reps > 0) OptionRow("Start over", repCount(ui.reps), onStartOver)

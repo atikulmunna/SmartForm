@@ -18,7 +18,7 @@ class GuideStore(private val context: Context) {
 
     suspend fun load(): Set<Guide> {
         val keys = context.guideStore.data.catch { emit(emptyPreferences()) }.first()[seen].orEmpty()
-        return Guide.entries.filterTo(mutableSetOf()) { it.key in keys }
+        return keys.mapNotNullTo(mutableSetOf(), Guide::withKey)
     }
 
     suspend fun add(guides: Collection<Guide>) {

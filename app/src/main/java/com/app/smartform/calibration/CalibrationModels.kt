@@ -1,6 +1,6 @@
 package com.app.smartform.calibration
 
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 
 enum class CalibrationStep {
     STRAIGHT, // standing, top of a push-up, or arms hanging

@@ -6,7 +6,7 @@ import com.app.smartform.pose.PosePoint
 import com.app.smartform.record.CameraAngle
 import com.app.smartform.record.RecordedSet
 import com.app.smartform.reps.CalibrationProfile
-import com.app.smartform.reps.ExerciseMode
+import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.reps.RepThresholds
 import com.app.smartform.session.SessionEngine
 import com.app.smartform.session.SessionStats
@@ -50,7 +50,7 @@ class RecordedSetFile(
             fun value(name: String) = header[name] ?: error("The recording has no \"$name\"")
 
             val (width, height) = value("picture").split(' ').map(String::toInt)
-            val (down, up) = value("range").split(' ').map(String::toDouble)
+            val range = value("range").split(' ').map(String::toDouble) // older files start with the bent end
             val joints = value("joints").split(' ').map(String::toInt)
             val moments = lines.drop(8).map { line ->
                 val parts = line.split(' ')
@@ -74,7 +74,7 @@ class RecordedSetFile(
                 CameraAngle.valueOf(value("angle")),
                 value("reps").toInt(),
                 value("counted").toInt(),
-                RepThresholds(downThresh = down, upThresh = up),
+                RepThresholds(straight = range.max(), bent = range.min()),
                 moments
             )
         }
