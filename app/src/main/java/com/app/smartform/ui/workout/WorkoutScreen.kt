@@ -51,6 +51,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.app.smartform.BuildConfig
 import com.app.smartform.calibration.CalibrationStep
@@ -70,9 +72,12 @@ import com.app.smartform.ui.CalibrationControls
 import com.app.smartform.ui.CalibrationDialog
 import com.app.smartform.ui.CalibrationPrompt
 import com.app.smartform.ui.SaveSetDialog
+import com.app.smartform.ui.UpdateDialog
 import com.app.smartform.ui.beep
 import com.app.smartform.ui.summary.SummaryScreen
 import com.app.smartform.ui.theme.Charcoal900
+import com.app.smartform.update.UpdateState
+import com.app.smartform.update.UpdateViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
@@ -85,7 +90,7 @@ private enum class Stage { READY, LIVE, PAUSED, CALIBRATING, NO_CAMERA }
  * @param covered true while something else is on top of this screen. Guides and gestures wait for it.
  */
 @Composable
-fun WorkoutScreen(covered: Boolean, vm: SessionViewModel = viewModel()) {
+fun WorkoutScreen(covered: Boolean, vm: SessionViewModel = viewModel(), updates: UpdateViewModel = viewModel()) {
     val ui by vm.uiState
     val calib by vm.calib
     val notice by vm.notice
@@ -127,7 +132,16 @@ fun WorkoutScreen(covered: Boolean, vm: SessionViewModel = viewModel()) {
         if (guideIndex < guides.lastIndex) guideIndex++ else closeGuides()
     }
     val nothingOpen = !showOptions && !showCalibrate && !confirmStartOver && summary == null && unsavedSet == null
-    val canTeach = !covered && stage == Stage.READY && nothingOpen && guide == null && cameraStatus is CameraStatus.Running
+
+    // ---- A new version: only ever between sets, and never on top of something else ----
+    val update by updates.state.collectAsState()
+    val updatePrompt = (update as? UpdateState.Prompt)?.takeIf {
+        !covered && nothingOpen && guide == null && (stage == Stage.READY || stage == Stage.NO_CAMERA)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { updates.checkIfDue() }
+
+    val canTeach = !covered && stage == Stage.READY && nothingOpen && guide == null && updatePrompt == null &&
+        cameraStatus is CameraStatus.Running
     LaunchedEffect(canTeach, seenGuides, ui.mode, withHands) {
         val due = Guide.due(ui.mode, seenGuides ?: return@LaunchedEffect, withHands)
         if (!canTeach || due.isEmpty()) return@LaunchedEffect
@@ -146,7 +160,7 @@ fun WorkoutScreen(covered: Boolean, vm: SessionViewModel = viewModel()) {
     val gestureHold = remember { GestureHold() }
     var held by remember { mutableStateOf(HeldGesture()) }
     var palmRefused by remember { mutableStateOf(false) }
-    val gesturesOn = !covered && nothingOpen && calib == null && cameraProblem == null && !guideManaged
+    val gesturesOn = !covered && nothingOpen && updatePrompt == null && calib == null && cameraProblem == null && !guideManaged
     val handPace = remember { HandPace() }
     SideEffect {
         handPace.need = when {
@@ -342,13 +356,26 @@ fun WorkoutScreen(covered: Boolean, vm: SessionViewModel = viewModel()) {
             }
         }
 
+        updatePrompt?.let {
+            UpdateDialog(it, updates::download, updates::installerOpened, updates::putOff)
+        }
         if (showOptions) {
+            var askedForUpdate by remember { mutableStateOf(false) }
+            LaunchedEffect(update, askedForUpdate) {
+                if (askedForUpdate && update is UpdateState.Prompt) showOptions = false // makes room for the answer
+            }
+            DisposableEffect(Unit) { onDispose { updates.clearAnswer() } }
             OptionsSheet(
                 ui = ui,
                 live = { vm.live.value },
                 settings = settings,
                 isCalibrated = ui.isCalibrated,
                 onSettings = vm::changeSettings,
+                update = update,
+                onCheckForUpdate = {
+                    askedForUpdate = true
+                    updates.checkNow()
+                },
                 recordSets = vm.recordSets.value,
                 onRecordSets = vm::setRecordSets,
                 onCalibrate = {

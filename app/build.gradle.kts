@@ -24,8 +24,10 @@ android {
         applicationId = "com.app.smartform"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.1.0"
+        versionCode = 6
+        versionName = "2.0.0"
+        // Not a string resource: Android's installer can't always read those right after an update.
+        manifestPlaceholders["appName"] = "SmartForm"
     }
 
     signingConfigs {
@@ -44,6 +46,7 @@ android {
             // Installs next to the real app as "SmartForm Dev" instead of replacing it.
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            manifestPlaceholders["appName"] = "SmartForm Dev"
         }
         release {
             isMinifyEnabled = true
@@ -128,4 +131,5 @@ dependencies {
 
     // Unit testing (host JVM)
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303") // Android has its own copy, which host tests can't use
 }

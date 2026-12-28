@@ -238,6 +238,13 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   to share. The app never sends one itself. Crashes inside the camera and tracking libraries are
   noticed on Android 11 and newer, but only by name, without where they happened.
 
+- [x] **2.9 Update check**
+  Once a day, and on request in Options, the app reads `latest.json` from the newest GitHub release.
+  If there is a newer version it shows what changed, downloads the file for this phone, compares its
+  checksum and opens Android's installer. Android only accepts it if it's signed with the same key.
+  It never asks during a set. "Later" keeps quiet about that version for three days.
+  Every release must have `latest.json` attached (`scripts/latest_json.py`), or nobody hears of it.
+
 ---
 
 ## Phase 3: 2.0 features

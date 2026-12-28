@@ -94,6 +94,8 @@ import com.app.smartform.exercise.ExerciseMode
 import com.app.smartform.session.LiveFrame
 import com.app.smartform.session.SessionUiState
 import com.app.smartform.settings.Settings
+import com.app.smartform.update.UpdateState
+import com.app.smartform.update.UpdateViewModel
 import com.app.smartform.ui.DebugPanel
 import com.app.smartform.ui.theme.Charcoal800
 import com.app.smartform.ui.theme.Charcoal900
@@ -452,6 +454,8 @@ fun OptionsSheet(
     settings: Settings,
     isCalibrated: Boolean,
     onSettings: (Settings) -> Unit,
+    update: UpdateState,
+    onCheckForUpdate: () -> Unit,
     recordSets: Boolean,
     onRecordSets: (Boolean) -> Unit,
     onCalibrate: () -> Unit,
@@ -500,6 +504,10 @@ fun OptionsSheet(
             SwitchRow("Body lines", settings.bodyLines) { onSettings(settings.copy(bodyLines = it)) }
             SwitchRow("Sounds", settings.sounds) { onSettings(settings.copy(sounds = it)) }
             if (ui.reps > 0) OptionRow("Start over", repCount(ui.reps), onStartOver)
+            if (UpdateViewModel.SUPPORTED) {
+                SwitchRow("Look for updates", settings.updateChecks) { onSettings(settings.copy(updateChecks = it)) }
+                OptionRow("Version ${BuildConfig.VERSION_NAME}", updateAnswer(update), onCheckForUpdate)
+            }
             // Only in builds made for development. Releases don't contain it at all.
             if (BuildConfig.DEBUG) {
                 SwitchRow("Record sets", recordSets, onRecordSets)
@@ -507,6 +515,14 @@ fun OptionsSheet(
             }
         }
     }
+}
+
+private fun updateAnswer(update: UpdateState): String = when (update) {
+    UpdateState.Checking -> "Checking..."
+    UpdateState.UpToDate -> "Up to date"
+    UpdateState.NoAnswer -> "No connection"
+    is UpdateState.Prompt -> "${update.release.version} is here"
+    UpdateState.Idle -> "Check now"
 }
 
 @Composable

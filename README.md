@@ -35,7 +35,8 @@ SmartForm turns your phone's front camera into a workout coach. It follows your 
 - **An animated guide.** The first time you open an exercise, a short loop shows how it's done. Gestures can be practised right on the card.
 - **Fits your range of motion.** One tap, then a countdown and two poses calibrate an exercise to you.
 - **A summary at a glance.** One bar per rep and one piece of advice for the next set. The score and time under tension are a tap away.
-- **Your choice.** Body lines and sounds can be switched off.
+- **Stays up to date.** When there is a new version, the app shows what changed, downloads it and hands it to Android to install.
+- **Your choice.** Body lines, sounds and update checks can be switched off.
 
 <p align="center">
   <img src="marketing/readme/guide-squat.webp" alt="Animation of a squat" width="30%">
@@ -69,7 +70,8 @@ Get the APK from the [latest release](https://github.com/atikulmunna/SmartForm/r
 
 - Body and hand tracking run on the phone. No picture or video is stored or uploaded.
 - There is no account, and SmartForm has no server. Your calibration is saved on the phone, and Android may include it in your own device backup.
-- The camera is the only permission you're asked for.
+- The camera is the only permission you're asked for. Installing an update from within the app also needs your OK, once.
+- Once a day the app asks GitHub whether there is a new version. Nothing about you or your phone goes with it, apart from the internet address that every download shows. You can switch it off under **Options**.
 - If the app crashes, it offers you a short report on the next start. It is only sent if you share it.
 - Google's ML Kit library sends Google diagnostics about itself, such as the phone model, app version and detection speed. Camera pictures aren't part of it. [Google lists the details here.](https://developers.google.com/ml-kit/android-data-disclosure)
 
@@ -109,6 +111,7 @@ app/src/main/java/com/app/smartform/
 ├── reps/                rep counter, scoring, thresholds
 ├── session/             engine, totals, view model
 ├── settings/            what can be switched on and off
+├── update/              looks for new versions and downloads them
 └── ui/
     ├── workout/         camera screen, cues, guide card
     ├── summary/         rep bars, advice, details
@@ -142,6 +145,8 @@ keyPassword=********
 ```
 
 Then run `./gradlew :app:assembleRelease`. It builds one APK per processor type plus a universal one, with code shrinking on. Without `keystore.properties`, release builds are signed with the debug key so they still work for local testing.
+
+Installed apps hear about a new version through `latest.json`. Put the three APKs, named as in the download table, and `whats-new.txt` into one folder, run `scripts/latest_json.py <version> <folder>`, and attach the APKs and `latest.json` to a GitHub release tagged `v<version>`.
 
 </details>
 
