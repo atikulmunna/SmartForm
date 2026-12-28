@@ -18,13 +18,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import com.app.smartform.ui.theme.Charcoal900
 import com.app.smartform.ui.theme.InkHigh
 
 /** Lives as long as the app is in memory, so turning the phone or coming back doesn't replay it. */
@@ -34,8 +34,8 @@ private var shown = false
 fun launchIsDue(): Boolean = !shown && ValueAnimator.areAnimatorsEnabled()
 
 /**
- * The logo draws itself and the name rises in. Then the logo's brackets open up to the size of
- * the screen, onto the camera that has been starting underneath. A tap skips ahead to that.
+ * The logo draws itself on pure black and the name rises in. Then both fade to the camera that has
+ * been starting underneath. A tap skips ahead to that.
  */
 @Composable
 fun LaunchScreen(onDone: () -> Unit) {
@@ -54,7 +54,6 @@ fun LaunchScreen(onDone: () -> Unit) {
         onDone()
     }
 
-    val pen = remember { LogoPen() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -67,15 +66,8 @@ fun LaunchScreen(onDone: () -> Unit) {
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val open = openAt(ms)
-            drawRect(Charcoal900, alpha = 1 - open)
-            val size = LOGO.toPx()
-            val middle = center - Offset(0f, RAISED.toPx())
-            // From the logo's own corners to just inside the corners of the screen.
-            val reach = Offset(
-                (center.x - size * 0.301f - MARGIN.toPx()).coerceAtLeast(0f),
-                (center.y - size * 0.31f - MARGIN.toPx()).coerceAtLeast(0f)
-            )
-            with(pen) { drawLogo(middle, size, ms, open, reach) }
+            drawRect(Color.Black, alpha = 1 - open)
+            drawLogo(center - Offset(0f, RAISED.toPx()), LOGO.toPx(), ms, open)
         }
         Text(
             "SmartForm",
@@ -99,6 +91,5 @@ private fun openAt(ms: Float): Float =
     ((ms - LaunchTiming.OPEN) / (LaunchTiming.END - LaunchTiming.OPEN)).coerceIn(0f, 1f)
 
 private const val MAX_STEP_MS = 34f // two frames
-private val LOGO = 300.dp           // the whole icon; the brackets take up two thirds of it
+private val LOGO = 300.dp           // the whole icon; the figure takes up half of it
 private val RAISED = 32.dp          // leaves room for the name
-private val MARGIN = 28.dp

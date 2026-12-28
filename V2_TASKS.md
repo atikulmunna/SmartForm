@@ -262,7 +262,9 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 
 ## Phase 4: Ship 2.0
 
-- [~] **4.4 Release 2.0.0**
+- [~] **4.4 Release 2.0**
+  2.0.0 is on GitHub since 2026-12-28. 2.0.1 followed the same day with the new logo: the figure alone
+  on pure black, without brackets, glow or arc.
   With the update check in it, later versions reach people by themselves. So the new pose model (2.2)
   and the features of phase 3 don't have to wait for one big release.
   Done when: it's on GitHub and Uptodown.

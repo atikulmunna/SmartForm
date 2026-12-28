@@ -36,10 +36,11 @@ Every gesture also has a button on the screen
 
 SmartForm gives general feedback on movement. It is not medical advice.
 
-[h3]What's new in 2.0.0[/h3]
+[h3]What's new in 2.0.1[/h3]
 Counting that holds up in a real room, and an app that keeps itself up to date.
 - [b]Better counting:[/b] walking to and from your phone no longer counts as reps, and push-ups facing the phone now count
 - [b]Update check:[/b] SmartForm tells you about new versions and installs them if you like
 - [b]Lighter:[/b] about a quarter less work for the processor, so it's easier on the battery
+- [b]New logo:[/b] just the figure, on pure black
 - Tapping Start no longer pauses the set by accident
 - If the app ever crashes, you can share a short report to help fix it

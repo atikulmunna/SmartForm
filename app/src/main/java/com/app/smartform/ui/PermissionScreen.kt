@@ -52,7 +52,8 @@ fun PermissionScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Logo(Modifier.size(168.dp))
+        Logo(Modifier.size(128.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             "SmartForm",
             style = MaterialTheme.typography.headlineMedium,
