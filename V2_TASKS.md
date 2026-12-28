@@ -4,7 +4,8 @@ Worked through one at a time, top to bottom. A task is done when its "Done when"
 true and the unit tests pass.
 
 - **1.1.0**: fixes for problems current users are hitting, and the new look. Was planned as 1.0.3.
-- **2.0**: "a coach you can trust". New pose engine, voice, history, sets, guided setup.
+- **2.0**: the foundations, better counting and an update check.
+- **After 2.0**: "a coach you can trust". New pose engine, voice, history, sets, guided setup.
 
 Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
 
@@ -247,7 +248,7 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 
 ---
 
-## Phase 3: 2.0 features
+## Phase 3: Features after 2.0
 
 - [ ] **3.1 Voice and sound coaching**: spoken counts, short cues (including hips sagging in push-ups), a tone per rep, mute setting
 - [~] **3.2 Workout screen readable from 2 metres**: now part of N1
@@ -261,7 +262,13 @@ one number, and one short cue. Everything else waits for the summary or sits beh
 
 ## Phase 4: Ship 2.0
 
+- [~] **4.4 Release 2.0.0**
+  With the update check in it, later versions reach people by themselves. So the new pose model (2.2)
+  and the features of phase 3 don't have to wait for one big release.
+  Done when: it's on GitHub and Uptodown.
+
+Still wanted, now for the versions after it:
+
 - [ ] **4.1 Device testing**: one low-end, one mid-range and one recent phone; 20 real reps per exercise
 - [ ] **4.2 Beta with a few current users**
-- [ ] **4.3 New screenshots, demo video, README and What's New**
-- [ ] **4.4 Release 2.0**
+- [ ] **4.3 New screenshots and a demo video**

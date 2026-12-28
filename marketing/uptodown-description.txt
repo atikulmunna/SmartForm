@@ -30,19 +30,16 @@ Every gesture also has a button on the screen
 
 [h3]Privacy[/h3]
 - Your body and hands are tracked on the phone. No picture or video is stored or uploaded
-- No account, no ads. The camera is the only permission you are asked for
+- No account, no ads. The camera is the only permission you are asked for, and installing an update from within the app needs your OK once
+- Once a day the app asks GitHub for a new version, without sending anything about you or your phone. You can switch it off
 - Google's ML Kit, which does the body tracking, sends Google diagnostics such as your phone model, the app version and detection speed. Camera pictures are not part of it
 
 SmartForm gives general feedback on movement. It is not medical advice.
 
-[h3]What's new in 1.1.0[/h3]
-The biggest update so far.
-- [b]New look:[/b] the camera fills the screen, with one large number and one short tip
-- [b]Animated guide[/b] for every exercise and gesture
-- [b]Better counting:[/b] push-ups from the side, alternating curls and slower phones now count properly, and one bad camera picture no longer loses a rep
-- [b]Real depth scores:[/b] earlier versions always showed full depth. Now shallow reps are marked, so your scores may be lower than before
-- [b]New summary[/b] with one bar for each rep and one piece of advice
-- [b]Easier calibration[/b] that runs by itself while you hold two poses
-- The open palm is recognised from further away
-- The screen stays on during a set, and a gesture can no longer clear your reps
-- Clear help when the camera is blocked or used by another app
+[h3]What's new in 2.0.0[/h3]
+Counting that holds up in a real room, and an app that keeps itself up to date.
+- [b]Better counting:[/b] walking to and from your phone no longer counts as reps, and push-ups facing the phone now count
+- [b]Update check:[/b] SmartForm tells you about new versions and installs them if you like
+- [b]Lighter:[/b] about a quarter less work for the processor, so it's easier on the battery
+- Tapping Start no longer pauses the set by accident
+- If the app ever crashes, you can share a short report to help fix it
