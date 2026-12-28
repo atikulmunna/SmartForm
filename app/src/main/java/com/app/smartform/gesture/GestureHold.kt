@@ -8,10 +8,21 @@ class GestureHold {
     private var held: Gesture = Gesture.None
     private var heldSinceMs = 0L
     private var lastActionMs: Long? = null
+    private var lastTouchMs: Long? = null
+
+    /**
+     * The screen was touched, so the hand in view is tapping, not gesturing. Close to the camera
+     * a pointing hand looks like a pinch, which would pause a set right after tapping Start.
+     */
+    fun touched(nowMs: Long) {
+        held = Gesture.None
+        lastTouchMs = nowMs
+    }
 
     /** Returns an action on the frame where the hold becomes long enough. */
     fun update(gesture: Gesture, nowMs: Long): Action? {
-        val coolingDown = lastActionMs?.let { nowMs - it < COOLDOWN_MS } ?: false
+        val coolingDown = lastActionMs?.let { nowMs - it < COOLDOWN_MS } ?: false ||
+            lastTouchMs?.let { nowMs - it < AFTER_TOUCH_MS } ?: false
         if (coolingDown || gesture == Gesture.None) {
             held = Gesture.None
             return null
@@ -43,5 +54,8 @@ class GestureHold {
 
         /** After an action, so lowering the hand can't trigger another one. */
         const val COOLDOWN_MS = 1100L
+
+        /** Long enough to take the hand away from the phone. */
+        const val AFTER_TOUCH_MS = 1500L
     }
 }

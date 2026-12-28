@@ -123,6 +123,17 @@ Status: `[ ]` to do, `[~]` in progress, `[x]` done, `[?]` needs a decision
   Keep `app/build/outputs/mapping` for every release so crash reports stay readable.
   Done when: it's live on Uptodown, and one real set of each exercise counts right on a phone.
 
+### Release 1.1.1: found with the first real sets
+
+- [~] **1.18 Walking to and from the phone counts as squats**
+  A movement now only counts if the body stays the same size in the picture, and in a squat the
+  hips have to go down as far as the bent knees need. Thresholds come from real sets.
+  Done when: the recorded sets count right (true now), and new sets on the phone do too.
+
+- [~] **1.19 Tapping Start can pause the set again**
+  Close to the camera the tapping hand looks like a pinch. Gestures now wait 1.5s after a touch.
+  Done when: tapping Start on a real phone never pauses the set.
+
 ---
 
 ## New look
@@ -165,7 +176,7 @@ one number, and one short cue. Everything else waits for the summary or sits beh
   Development builds install as "SmartForm Dev" next to the real app and record every set: joint
   positions without face or fingers, never video. After a set they ask for the true rep count.
   `RecordedSetsTest` replays every file in `app/src/test/resources/recordings`; its README says how
-  to add one. Release builds contain none of this. Left: record the real sets.
+  to add one. Release builds contain none of this. So far: 3 squat sets, one from each angle.
   Done when: at least 5 real sets per exercise replay as unit tests, including side views.
 
 - [?] **2.2 Trial: MediaPipe pose with 3D joints**

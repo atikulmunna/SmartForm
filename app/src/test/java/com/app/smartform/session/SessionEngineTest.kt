@@ -14,6 +14,7 @@ import com.app.smartform.testing.pushupBody
 import com.app.smartform.testing.repCurve
 import com.app.smartform.testing.shift
 import com.app.smartform.testing.squatBody
+import com.app.smartform.testing.walkingBody
 import com.google.mlkit.vision.pose.PoseLandmark.LEFT_HIP
 import com.google.mlkit.vision.pose.PoseLandmark.RIGHT_HIP
 import org.junit.Assert.assertEquals
@@ -80,6 +81,20 @@ class SessionEngineTest {
             flatFigure(knee = knee(t / 2), rightKnee = knee(t / 2 + 0.5))
         }
         assertEquals(0, workout.stats.reps)
+    }
+
+    @Test
+    fun walkingToThePhoneAndBack_neverCounts() {
+        for (mode in listOf(SQUAT, CURL)) for (yaw in listOf(0.0, 30.0, 60.0)) for (speed in listOf(0.6, 1.0)) {
+            val camera = SimCamera(yawDeg = yaw, distanceM = 3.0, noisePx = 2.0)
+            val seconds = 2.0 / speed
+            val workout = SimulatedWorkout(mode)
+            repeat(3) {
+                workout.play(seconds) { t, _ -> camera.view(walkingBody(t, distanceM = t * speed)) }
+                workout.play(seconds) { t, _ -> camera.view(walkingBody(t, distanceM = 2.0 - t * speed)) }
+            }
+            assertEquals("$mode, seen from $yaw degrees, $speed m/s", 0, workout.stats.reps)
+        }
     }
 
     @Test

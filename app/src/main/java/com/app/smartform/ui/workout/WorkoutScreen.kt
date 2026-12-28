@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
@@ -193,7 +195,19 @@ fun WorkoutScreen(launching: Boolean, vm: SessionViewModel = viewModel()) {
     BackHandler(enabled = ui.isRunning || ui.reps > 0) { activity.moveTaskToBack(true) }
     BackHandler(enabled = calib != null) { vm.cancelCalibration() }
 
-    Box(Modifier.fillMaxSize().background(Charcoal900)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Charcoal900)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        gestureHold.touched(SystemClock.uptimeMillis())
+                    }
+                }
+            }
+    ) {
         CameraPreview(
             modifier = Modifier.fillMaxSize(),
             active = summary == null,

@@ -64,4 +64,16 @@ class GestureHoldTest {
         hold.update(Gesture.None, clockMs)
         assertEquals("let go", 0f, hold.progress(clockMs), 0f)
     }
+
+    @Test
+    fun tappingHand_isNotAPinch() {
+        // The hand looks like a pinch before, while and after it taps Start.
+        assertEquals(emptyList<Action>(), show(Gesture.Pinch, 900))
+        hold.touched(clockMs)
+        assertEquals(emptyList<Action>(), show(Gesture.Pinch, 1_500))
+
+        // A real pinch afterwards still works.
+        show(Gesture.None, 200)
+        assertEquals(listOf(Action.PINCH), show(Gesture.Pinch, 1_500))
+    }
 }

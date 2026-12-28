@@ -5,6 +5,7 @@ import com.app.smartform.pose.PoseFrame
 import com.app.smartform.pose.PosePoint
 import com.google.mlkit.vision.pose.PoseLandmark
 import java.util.Random
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -13,6 +14,7 @@ import kotlin.math.sqrt
 
 private const val WIDTH = 480
 private const val HEIGHT = 640
+private const val FLOOR_Y = 520f
 
 private fun poseFrame(points: Map<Int, PosePoint>) =
     PoseFrame(WIDTH, HEIGHT, Rect(0, 0, WIDTH, HEIGHT), 0, true, points)
@@ -49,7 +51,10 @@ fun flatFigure(
     limb(PoseLandmark.RIGHT_SHOULDER, PoseLandmark.RIGHT_ELBOW, PoseLandmark.RIGHT_WRIST, 180.0, 200.0, 60.0, rightElbow, -1)
     limb(PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE, 280.0, 340.0, 90.0, knee, 1)
     limb(PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE, 200.0, 340.0, 90.0, rightKnee, -1)
-    return poseFrame(points)
+
+    // The lower foot stays on the floor, so bending the knees lowers the body.
+    val foot = maxOf(points.getValue(PoseLandmark.LEFT_ANKLE).y, points.getValue(PoseLandmark.RIGHT_ANKLE).y)
+    return poseFrame(points.mapValues { (_, p) -> p.copy(y = p.y + FLOOR_Y - foot) })
 }
 
 // ---- 3D body: seen through a camera that can move and tilt ------------------------------
@@ -94,6 +99,29 @@ fun squatBody(depth: Double): Map<Int, Vec> {
         joints[PoseLandmark.LEFT_WRIST + offset] = shoulder + Vec(0.0, 0.0, 0.52)
     }
     return joints
+}
+
+/**
+ * Someone walking the way they face, two steps per second, [distanceM] from where [squatBody] stands.
+ */
+fun walkingBody(time: Double, distanceM: Double): Map<Int, Vec> {
+    val joints = HashMap(squatBody(0.0))
+    for ((side, offset) in listOf(1.0 to 0, -1.0 to 1)) {
+        val phase = 2 * PI * time + if (offset == 0) 0.0 else PI
+        val hip = joints.getValue(PoseLandmark.LEFT_HIP + offset)
+        val ankle = Vec(side * 0.10, 0.08 + 0.22 * max(0.0, sin(phase)), -0.25 * cos(phase))
+        joints[PoseLandmark.LEFT_ANKLE + offset] = ankle
+        joints[PoseLandmark.LEFT_KNEE + offset] = middleJoint(hip, ankle, 0.43, 0.43, Vec(0.0, 0.0, 1.0))
+
+        // Arms hang down and swing against the legs, bending a little on the way forward.
+        val shoulder = joints.getValue(PoseLandmark.LEFT_SHOULDER + offset)
+        val swing = 0.35 * cos(phase)
+        val elbow = shoulder + Vec(side * 0.04, -0.29 * cos(swing), 0.29 * sin(swing))
+        val forearm = swing + 0.25 + 0.25 * max(0.0, cos(phase))
+        joints[PoseLandmark.LEFT_ELBOW + offset] = elbow
+        joints[PoseLandmark.LEFT_WRIST + offset] = elbow + Vec(side * 0.02, -0.26 * cos(forearm), 0.26 * sin(forearm))
+    }
+    return joints.mapValues { it.value + Vec(0.0, 0.0, distanceM) }
 }
 
 /** @param depth 0 = arms nearly locked out (about 172 degrees), 1 = chest near the floor. */
